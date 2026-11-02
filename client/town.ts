@@ -5,7 +5,8 @@
 import Phaser from 'phaser';
 import { T, rng, drawTree } from './world';
 import { G, clockLabel } from './state';
-import { refreshHud, info, anyPanelOpen, openPlace, showSummary } from './ui';
+import { refreshHud, info, anyPanelOpen, openPlace, showSummary, openFestival } from './ui';
+import { isFestivalDay } from '../shared/festival.js';
 import { Walker } from './walker';
 import {
   TOWN_COLS, TOWN_ROWS, BUILDINGS, WEST_GATE, EAST_GATE, RANCH_ROAD, FOUNTAIN, NOTICEBOARD, ENTRY_ROW, townLayout, isOpen, hoursText, isRestDay,
@@ -247,6 +248,7 @@ export class Town extends Walker {
     for (const b of L.benches) this.add.image(b.x * T, b.y * T, 'bench').setOrigin(0).setDepth(b.y * T + 20);
     L.beds.forEach((b, i) => { this.canvasTex(`bed${i}`, () => drawBed(30 + i)); this.add.image(b.x * T, b.y * T, `bed${i}`).setOrigin(0).setDepth(b.y * T + 4); });
     for (let x = L.bonsai.x; x < L.bonsai.x + L.bonsai.w; x += 2) this.add.image(x * T, L.bonsai.y * T, 'bonsai').setOrigin(0).setDepth(L.bonsai.y * T + 20);
+    if (isFestivalDay(G.save)) this.bunting();
     this.things = [
       { ...FOUNTAIN, kind: 'fountain' },
       { x: NOTICEBOARD.x, y: NOTICEBOARD.y, w: 1, h: 1, kind: 'notices' },
@@ -296,7 +298,7 @@ export class Town extends Walker {
     if (!it) return false;
     this.interact = null;
     if (it.kind === 'building') { this.playerDir = 'up'; this.stand(this.player, 'up'); openPlace(it.id); return true; }
-    if (it.kind === 'fountain') info('The fountain', 'Coins glint at the bottom of the fountain. Someone has wished a lot of wishes.');
+    if (it.kind === 'fountain') { if (isFestivalDay(G.save)) openFestival(); else info('The fountain', 'Coins glint at the bottom of the fountain. Someone has wished a lot of wishes. On Spring 14 the Flower Festival sets up right here.'); }
     else if (it.kind === 'notices') info('The noticeboard', this.notices());
     else if (it.kind === 'bench') info('A bench', 'A sun warmed bench. Somebody has carved a heart into the arm.');
     else if (it.kind === 'bed') info('Flower beds', "Rosie's flower beds, every one of them in bloom.");
@@ -304,10 +306,30 @@ export class Town extends Walker {
     return true;
   }
 
+  /** Strings of flags round the square, and flower pots, for the Flower Festival. */
+  bunting() {
+    const g = this.add.graphics().setDepth(FOUNTAIN.y * T - 4);
+    const cols = [0xf26b9d, 0xffd166, 0x7fc35a, 0x5b7fc4, 0xf08a2c];
+    const cx = (FOUNTAIN.x + 1) * T, cy = (FOUNTAIN.y + 1) * T;
+    for (const [ax, ay, bx, by] of [[cx - 6 * T, cy - 3 * T, cx + 6 * T, cy - 3 * T], [cx - 6 * T, cy + 3 * T, cx + 6 * T, cy + 3 * T]]) {
+      g.lineStyle(1, 0x4a2826, 1).lineBetween(ax, ay, bx, by);
+      for (let k = 0; k < 16; k++) {
+        const x = ax + ((bx - ax) * (k + 0.5)) / 16, y = ay + ((by - ay) * (k + 0.5)) / 16 + 1;
+        g.fillStyle(cols[k % cols.length], 1).fillTriangle(x - 5, y, x + 5, y, x, y + 9);
+      }
+    }
+    for (const [dx, dy] of [[-3, -1], [3, -1], [-3, 2], [3, 2]]) {
+      const x = cx + dx * T, y = cy + dy * T;
+      const p = this.add.graphics().setDepth(y + 10);
+      p.fillStyle(0xb5784e, 1).fillRect(x - 6, y, 12, 9);
+      for (let k = 0; k < 4; k++) p.fillStyle(cols[k], 1).fillCircle(x - 5 + k * 3.5, y - 2 - (k % 2) * 2, 3);
+    }
+  }
+
   /** What the noticeboard says today: written by code from the day and the hours. */
   notices(): string {
     const s = G.save;
-    const store = isOpen('store', s.minutes, s.day) ? 'The General Store is open now.' : `The General Store: ${hoursText('store')}`;
+    const store = isOpen('store', s.minutes, s.day, s.season) ? 'The General Store is open now.' : `The General Store: ${hoursText('store')}`;
     const rest = isRestDay(s.day) ? 'Rest day today: the store, the clinic and the Mayor\'s House are shut.' : 'Next rest day is day ' + (Math.floor(s.day / 7) * 7 + 7) + '.';
     return `${clockLabel().split('  ')[0]}. ${store} ${rest} Flower Festival on Spring 14. Lost: one grey cat, answers to Biscuit.`;
   }

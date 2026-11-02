@@ -34,6 +34,39 @@ Take it slow. Good things grow at their own pace. Mostly.
 
 **The bigger can.** 1500 coins at the store. It holds 40 instead of 20. Your arms will write you a thank you note.
 
+## The seasons
+
+Every season lasts fourteen days, and every season has its own four crops. The General Store only sells what will grow now. When the season turns, anything still in the ground that belongs to the old season withers, so plan your last planting with a calendar in mind.
+
+| Season | Crops |
+| --- | --- |
+| Spring | Turnips, strawberries, potatoes, pink tulips |
+| Summer | Tomatoes, corn, blueberries, melons |
+| Autumn | Pumpkins, eggplant, cranberries, yams |
+| Winter | Kale, snow peas, radishes, winter roses |
+
+Tomatoes, blueberries, cranberries and snow peas keep giving after the first picking, like strawberries.
+
+**Weather.** The little picture by the clock tells you the sky. Rain and storms water the whole field for you, which is a gift. Summer storms are less of one: a storm can flatten a crop in the night. A scarecrow from Fennick stops that. In winter, snow. When it rains, people sensibly stay in, so the square is quieter.
+
+**Your first week is always sunny.** Hazel arranged it. Probably.
+
+## Animals
+
+**Buildings first.** Old Fennick at the smithy builds a coop (2000 coins), a barn (6000) and a scarecrow (500). They go up on the farm south of the path.
+
+**Then animals.** June sells chicks and calves at the ranch house, and hay. A coop holds four hens and a barn holds two cows. Chicks grow up in three days, calves in five.
+
+**Look after them.** Tap an animal on the farm to feed it a bale of hay and give it a good scratch. One of each a day. A fed, happy hen lays an egg every morning; a fed, happy cow gives milk. Skip a day and they give nothing and sulk a little. In summer they graze for themselves, which is very generous of summer.
+
+## The Flower Festival
+
+Spring 14, 10am to 4pm, around the fountain. The shops close, the bunting goes up and the whole valley turns out.
+
+**The contest.** Tap the fountain to enter three flowers from your bag. Rarer flowers score more, and different kinds score more than three of the same. Rosie usually wins. Usually. First place is 500 coins and a blue ribbon.
+
+**The dance.** From 3pm, ask someone to dance. They need to be fond of you, four hearts or more, or already going steady. One dance a year, so choose well.
+
 ## Hollow Square
 
 Walk off the east edge of the farm along the path and you're in town. There's a fountain, a noticeboard, a river with a bridge and a dock, and more doors than you'll knock on in a week.
@@ -46,9 +79,11 @@ Walk off the east edge of the farm along the path and you're in town. There's a 
 
 **The noticeboard.** Worth a look. It knows what day it is.
 
+**The smithy.** Fennick builds things for the farm. See Animals, above.
+
 ## June's ranch
 
-Keep walking east out of town and the road takes you to June's ranch: the ranch house, the barn, a paddock of cows and hens with opinions, and Hugo's beehives in a meadow of flowers. Hugo sells honey on toast at his honey shed, once a day, and it is worth the walk.
+Keep walking east out of town and the road takes you to June's ranch: the ranch house, the barn, a paddock of cows and hens with opinions, and Hugo's beehives in a meadow of flowers. Hugo sells honey on toast at his honey shed, once a day, and it is worth the walk. June sells chicks, calves and hay at the ranch house.
 
 ## The people
 
@@ -92,5 +127,8 @@ Everyone in the valley has a life. They open their shops, eat lunch, wander the 
 | Friends, sound, log out, Hazel's letter | Farm button |
 | Go to town | Walk off the east edge of the farm |
 | Go to the ranch | Walk off the east edge of town |
+| Feed or pet an animal | Tap it on the farm |
+| Build a coop, barn or scarecrow | The smithy in town |
+| Enter the flower contest | Tap the fountain on Spring 14 |
 
 *In the margin, in a different hand: "Hana's tea house. Go early. Say nothing. Trust me."*

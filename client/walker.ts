@@ -71,6 +71,9 @@ export abstract class Walker extends Phaser.Scene {
   people: Person[] = [];
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   night!: Phaser.GameObjects.Rectangle;
+  tint!: Phaser.GameObjects.Rectangle;
+  sky!: Phaser.GameObjects.Graphics;
+  motes: { x: number; y: number; v: number; d: number }[] = [];
   marker!: Phaser.GameObjects.Graphics;
   talking = false;
   talkTarget: Person | 'bramble' | null = null;
@@ -116,6 +119,9 @@ export abstract class Walker extends Phaser.Scene {
 
   finishSetup() {
     this.night = this.add.rectangle(0, 0, this.cols * T, this.rows * T, 0x1a1840, 0).setOrigin(0).setDepth(9000);
+    this.tint = this.add.rectangle(0, 0, this.cols * T, this.rows * T, 0xffffff, 0).setOrigin(0).setDepth(8998);
+    this.sky = this.add.graphics().setDepth(8999);
+    this.motes = Array.from({ length: 120 }, () => ({ x: Math.random(), y: Math.random(), v: 0.6 + Math.random() * 0.6, d: Math.random() * 6.28 }));
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.cols * T, this.rows * T);
     cam.startFollow(this.player, true, 0.15, 0.15);
@@ -320,9 +326,42 @@ export abstract class Walker extends Phaser.Scene {
     const dark = Phaser.Math.Clamp((s.minutes - 18 * 60) / (4 * 60), 0, 1) * 0.55;
     this.night.setFillStyle(0x1a1840, dark);
     this.onDark(dark);
+    this.drawSky(delta / 1000, dark);
   }
 
   onDark(_dark: number) { /* the farm puts Bramble to sleep */ }
+
+  /** The day's weather and the season, drawn over the map: rain, snow, petals, leaves, fireflies. */
+  drawSky(dt: number, dark: number) {
+    const s = G.save;
+    const w = s.weather ?? 'sunny';
+    const wet = w === 'rain' || w === 'storm';
+    const [tc, ta] = w === 'storm' ? [0x3a4456, 0.3] : w === 'rain' ? [0x4a5466, 0.2] : w === 'snow' ? [0xdde6ff, 0.14]
+      : w === 'cloudy' ? [0x8a90a0, 0.1] : s.season === 1 ? [0xffe08a, 0.06] : s.season === 2 ? [0xd9822b, 0.08] : s.season === 3 ? [0xc8d8ff, 0.1] : [0xffffff, 0];
+    let alpha = ta;
+    if (w === 'storm' && Math.random() < 0.003) { this.tint.setFillStyle(0xffffff, 0.5); this.time.delayedCall(90, () => this.tint?.setFillStyle(tc, ta)); return; }
+    this.tint.setFillStyle(tc, alpha);
+    const g = this.sky;
+    g.clear();
+    const kind = wet ? 'rain' : w === 'snow' ? 'snow' : s.season === 0 ? 'petal' : s.season === 2 ? 'leaf' : s.season === 1 && dark > 0.2 ? 'firefly' : '';
+    if (!kind) return;
+    const n = kind === 'rain' ? (w === 'storm' ? 120 : 80) : kind === 'snow' ? 70 : kind === 'firefly' ? 18 : 14;
+    const v = this.cameras.main.worldView;
+    for (let i = 0; i < n; i++) {
+      const m = this.motes[i];
+      m.d += dt * 2;
+      if (kind === 'rain') { m.y += dt * m.v * (w === 'storm' ? 2.4 : 1.8); m.x += dt * (w === 'storm' ? 0.25 : 0.08); }
+      else if (kind === 'snow') { m.y += dt * m.v * 0.12; m.x += Math.sin(m.d) * dt * 0.02; }
+      else if (kind === 'firefly') { m.x += Math.sin(m.d) * dt * 0.02; m.y += Math.cos(m.d * 0.7) * dt * 0.02; }
+      else { m.y += dt * m.v * 0.08; m.x += dt * 0.04 + Math.sin(m.d) * dt * 0.02; }
+      m.x = (m.x + 1) % 1; m.y = (m.y + 1) % 1;
+      const x = v.x + m.x * v.width, y = v.y + m.y * v.height;
+      if (kind === 'rain') g.lineStyle(1, 0xc8d8ff, 0.55).lineBetween(x, y, x - 2, y - 9);
+      else if (kind === 'snow') g.fillStyle(0xffffff, 0.9).fillRect(x, y, 2, 2);
+      else if (kind === 'firefly') g.fillStyle(0xfff08a, 0.5 + 0.5 * Math.sin(m.d * 3)).fillRect(x, y, 2, 2);
+      else g.fillStyle(kind === 'petal' ? 0xf7a8c4 : (i % 2 ? 0xd9822b : 0xc0502a), 0.85).fillRect(x, y, 3, 2);
+    }
+  }
 
   passOut() {
     if (this.busy) return;
@@ -385,13 +424,13 @@ export abstract class Walker extends Phaser.Scene {
     this.lastSync = this.time.now;
     const s = G.save;
     for (const key of PEOPLE) {
-      const w = whereIs(key, s.minutes, s.day, s.season, s.year, s.steady ?? '')!;
+      const w = whereIs(key, s.minutes, s.day, s.season, s.year, s.steady ?? '', s.weather ?? '')!;
       const here = w.scene === this.where;
       let p = this.people.find((q) => q.key === key);
       if (here && (!p || p.leaving)) {
         if (p) { p.leaving = false; } else {
           // Arriving: at the spot when the scene opens, otherwise in through a gate or their door.
-          const before = whereIs(key, s.minutes - 30, s.day, s.season, s.year, s.steady ?? '')!;
+          const before = whereIs(key, s.minutes - 30, s.day, s.season, s.year, s.steady ?? '', s.weather ?? '')!;
           const start = initial ? this.spotTile(w.at, key) : this.gateFor(before.scene, key);
           p = this.spawn(key, start);
         }
@@ -677,7 +716,7 @@ export abstract class Walker extends Phaser.Scene {
           who: who.key, said, history,
           context: {
             time: clockLabel().replace(/^\S+ \d+\s+/, ''), season: SEASONS[s.season], day: s.day, year: s.year, minutes: Math.floor(s.minutes),
-            hearts: heartsOf(s, who.key), steady: s.steady === who.key, gift, birthday: birthday || (gift ? isBirthday(s, who.key) : false),
+            hearts: heartsOf(s, who.key), steady: s.steady === who.key, weather: s.weather ?? '', gift, birthday: birthday || (gift ? isBirthday(s, who.key) : false),
           },
         }),
       });

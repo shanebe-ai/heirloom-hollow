@@ -30,10 +30,16 @@ export interface Save {
   scenesSeen?: string[];
   steady?: string;
   sound?: boolean;
+  weather?: string;
+  buildings?: Record<string, boolean>;
+  animals?: Animal[];
+  festivalsDone?: string[];
   chatMemory?: Record<string, { from: string; text: string }[]>;
   guide?: { seen: boolean; off: boolean; done: string[] };
   profile?: { name: string; gender: 'girl' | 'boy'; look?: string; accessory?: string };
 }
+
+export interface Animal { id: string; kind: 'hen' | 'cow'; name: string; happy: number; age: number; fed: number; petted: number }
 
 export interface CropDef {
   name: string;
@@ -44,6 +50,8 @@ export interface CropDef {
   sell: number;
   regrow: number;
   seasons: number[];
+  color?: string;
+  flower?: boolean;
 }
 
 export interface ItemDef {
@@ -80,4 +88,13 @@ export declare function cropStage(tile: Tile | undefined): number;
 export declare function isRipe(tile: Tile | undefined): boolean;
 export declare function harvestTile(save: Save, key: string): string | null;
 export declare function passOutPenalty(coins: number): number;
+export declare const WEATHERS: string[];
+export declare function rollWeather(save: Save): string;
+export declare const ANIMALS: Record<string, { young: string; grows: number; gives: string; home: string; room: number; price: number; name: string }>;
+export declare const FARM_BUILDINGS: Record<string, { name: string; price: number; about: string }>;
+export declare function animalsOvernight(save: Save, seasonChanged?: boolean): string[];
+export declare function buyAnimal(save: Save, kind: string, name?: string): { ok: boolean; msg: string };
+export declare function buyBuilding(save: Save, id: string): { ok: boolean; msg: string };
+export declare function feedAnimal(save: Save, id: string): { ok: boolean; msg: string };
+export declare function petAnimal(save: Save, id: string): { ok: boolean; msg: string };
 export declare function advanceNight(save: Save): { lines: string[]; payout: number; seasonChanged: boolean };

@@ -1,7 +1,7 @@
 // Heirloom Hollow: walk Hazel's farm on a phone, work the field, meet the
 // townsfolk, sleep in the farmhouse, and walk east into Hollow Square.
 import Phaser from 'phaser';
-import { T, COLS, ROWS, layout, drawGround, drawHouse, drawTree, drawFence, drawSign, drawSoil, drawFertiliser, drawCrop, drawDeadPlant, drawShippingBox, Farm } from './world';
+import { T, COLS, ROWS, layout, drawCoop, drawBarn, drawScarecrow, drawGround, drawHouse, drawTree, drawFence, drawSign, drawSoil, drawFertiliser, drawCrop, drawDeadPlant, drawShippingBox, Farm } from './world';
 import { G, loadGame, startAutosave, tileAt, tileKey, markStep, guideActive } from './state';
 import { initUI, refreshHud, openShip, showSummary, toast, info, anyPanelOpen } from './ui';
 import { ENERGY_COSTS, CROPS, ITEMS, cropStage, isRipe, harvestTile } from '../shared/rules.js';
@@ -11,7 +11,11 @@ import { House } from './house';
 
 import { Walker, ALL_SHEETS, DIRS, type Dir } from './walker';
 import { Town } from './town';
-import { Ranch } from './ranch';
+import { Ranch, drawCow, drawHen } from './ranch';
+import { openAnimal } from './ui';
+import { ANIMALS } from '../shared/rules.js';
+
+interface Beast { img: Phaser.GameObjects.Image; id: string; kind: string; next: number }
 
 /** Loads every sprite sheet once and builds the shared animations, then
  *  starts whichever scene the farmer was last in. */
@@ -42,7 +46,9 @@ class Farmyard extends Walker {
   bramble!: Phaser.GameObjects.Sprite;
   tileGroup!: Phaser.GameObjects.Group;
   pendingTile: { x: number; y: number } | null = null;
-  interactTarget: 'sign' | 'ship' | null = null;
+  interactTarget: 'sign' | 'ship' | 'coop' | 'barn' | 'scarecrow' | null = null;
+  beasts: Beast[] = [];
+  animalTarget: string | null = null;
 
   constructor() { super('farm'); }
 
@@ -82,6 +88,33 @@ class Farmyard extends Walker {
     // The farmhouse door is a way in, not a wall: walking onto it goes inside.
     f.blocked[f.house.door.y][f.house.door.x] = false;
 
+    // Whatever Fennick has built, and whoever lives in it.
+    const b = G.save.buildings ?? {};
+    const put = (lot: { x: number; y: number; w: number; h: number }, key: string) => {
+      this.add.image(lot.x * T, (lot.y + lot.h) * T, key).setOrigin(0, 1).setDepth((lot.y + lot.h) * T);
+      for (let y = lot.y; y < lot.y + lot.h; y++) for (let x = lot.x; x < lot.x + lot.w; x++) f.blocked[y][x] = true;
+    };
+    if (b.coop) { this.canvasTex('coop', drawCoop); put(f.coop, 'coop'); }
+    if (b.barn) { this.canvasTex('barn', drawBarn); put(f.barn, 'barn'); }
+    if (b.scarecrow) {
+      this.canvasTex('scarecrow', drawScarecrow);
+      this.add.image(f.scarecrow.x * T + 16, (f.scarecrow.y + 1) * T, 'scarecrow').setOrigin(0.5, 1).setDepth((f.scarecrow.y + 1) * T);
+      f.blocked[f.scarecrow.y][f.scarecrow.x] = true;
+    }
+    this.beasts = [];
+    this.animalTarget = null;
+    this.canvasTex('hen', drawHen);
+    this.canvasTex('cowBrown', () => drawCow('#8a5a3c'));
+    this.canvasTex('cowBlack', () => drawCow('#4a2826'));
+    (G.save.animals ?? []).forEach((a, i) => {
+      const pen = (a.kind === 'cow' ? f.barn : f.coop).pen;
+      const x = pen.x + ((i * 3) % pen.w), y = pen.y + (i % pen.h);
+      const img = this.add.image(x * T + 16, y * T + 28, a.kind === 'cow' ? (i % 2 ? 'cowBlack' : 'cowBrown') : 'hen')
+        .setOrigin(0.5, 1).setInteractive({ useHandCursor: true });
+      if (a.age < (ANIMALS[a.kind]?.grows ?? 0)) img.setScale(0.65);
+      this.beasts.push({ img, id: a.id, kind: a.kind, next: 0 });
+    });
+
     this.tileGroup = this.add.group();
     this.refreshTiles();
 
@@ -95,6 +128,12 @@ class Farmyard extends Walker {
       if (this.talking || this.busy || anyPanelOpen()) return;
       const person = this.people.find((p) => p.sprite === obj);
       if (person) { this.tapPerson(person); return; }
+      const beast = this.beasts.find((q) => q.img === obj);
+      if (beast) {
+        this.animalTarget = beast.id;
+        this.walkTo(Math.floor(beast.img.x / T), Math.floor((beast.img.y - 4) / T), true);
+        return;
+      }
       if (obj === this.bramble) {
         this.talkTarget = 'bramble';
         this.walkTo(f.bramble.x, f.bramble.y, true);
@@ -124,20 +163,36 @@ class Farmyard extends Walker {
     const f = this.farm;
     if (x === f.sign.x && y === f.sign.y) { this.interactTarget = 'sign'; this.walkTo(x, y, true); return; }
     if (x === f.shipping.x && y === f.shipping.y) { this.interactTarget = 'ship'; this.walkTo(x, y, true); return; }
+    const b = G.save.buildings ?? {};
+    for (const k of ['coop', 'barn'] as const) {
+      const l = f[k];
+      if (b[k] && x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + l.h) { this.interactTarget = k; this.walkTo(x, y, true); return; }
+    }
+    if (b.scarecrow && x === f.scarecrow.x && y === f.scarecrow.y) { this.interactTarget = 'scarecrow'; this.walkTo(x, y, true); return; }
     this.interactTarget = null;
     if (this.toolApplies(x, y)) { this.pendingTile = { x, y }; this.walkTo(x, y, true); return; }
     this.pendingTile = null;
     this.walkTo(x, y, false);
   }
 
-  hasTarget() { return !!(this.talkTarget || this.interactTarget || this.pendingTile); }
+  hasTarget() { return !!(this.talkTarget || this.interactTarget || this.pendingTile || this.animalTarget); }
 
   arrivedAt() {
     if (this.interactTarget) {
       const target = this.interactTarget;
       this.interactTarget = null;
       if (target === 'sign') info('The signpost', 'To Hollow Square, east. Follow the path off the edge of the farm. Pip and Poppy sell seeds at the General Store there.');
+      else if (target === 'coop' || target === 'barn') {
+        const who = (G.save.animals ?? []).filter((a) => a.kind === (target === 'coop' ? 'hen' : 'cow')).map((a) => a.name);
+        info(target === 'coop' ? 'The coop' : 'The barn', who.length ? `Home to ${who.join(', ')}. Tap an animal to feed or pet them. Hay comes from June's ranch.` : "Empty and smelling of new wood. June sells young animals at her ranch, east of town.");
+      } else if (target === 'scarecrow') info('The scarecrow', "Wearing Hazel's old hat. Storms will not flatten your crops while it stands.");
       else openShip();
+      return true;
+    }
+    if (this.animalTarget) {
+      const id = this.animalTarget;
+      this.animalTarget = null;
+      openAnimal(id);
       return true;
     }
     if (this.pendingTile) {
@@ -275,7 +330,21 @@ class Farmyard extends Walker {
   }
 
   update(time: number, delta: number) {
-    this.tick(time, delta);
+    if (!this.tick(time, delta)) return;
+    // The animals wander their pens, the cows slowly, the hens in a hurry.
+    for (const q of this.beasts) {
+      if (time >= q.next) {
+        q.next = time + 2500 + Math.random() * 5000;
+        const pen = (q.kind === 'cow' ? this.farm.barn : this.farm.coop).pen;
+        const tx = Phaser.Math.Clamp(Math.floor(q.img.x / T) + Math.floor(Math.random() * 3) - 1, pen.x, pen.x + pen.w - 1);
+        const ty = Phaser.Math.Clamp(Math.floor((q.img.y - 4) / T) + Math.floor(Math.random() * 3) - 1, pen.y, pen.y + pen.h - 1);
+        if (this.blocked[ty]?.[tx]) continue;
+        const nx = tx * T + 16, ny = ty * T + 28;
+        if (nx !== q.img.x) q.img.setFlipX(nx < q.img.x);
+        this.tweens.add({ targets: q.img, x: nx, y: ny, duration: q.kind === 'cow' ? 2200 : 700, ease: 'Sine.easeInOut' });
+      }
+      q.img.setDepth(q.img.y);
+    }
   }
 
   depthSort() {

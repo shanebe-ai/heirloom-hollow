@@ -51,7 +51,7 @@ test('Ollie walks his post round, a new door every twenty minutes', () => {
 });
 
 test('two strollers visit the farm each day, by code, and every one of the 24 is out at some point', () => {
-  for (let day = 1; day <= 14; day++) {
+  for (let day = 1; day <= 13; day++) { // day 14 of spring is the Flower Festival: everyone is in the square
     const v = farmVisits(day);
     assert.equal(v.length, 2);
     assert.notEqual(v[0].who, v[1].who);

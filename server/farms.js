@@ -5,7 +5,7 @@
 // over the old save, so a crash mid write cannot corrupt a farm.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CROPS, ITEMS, GUIDE_STEP_IDS, FARMER_LOOKS, nameIsKind, nameIsTaken, nameFold } from '../shared/rules.js';
+import { CROPS, ITEMS, GUIDE_STEP_IDS, FARMER_LOOKS, WEATHERS, ANIMALS, FARM_BUILDINGS, nameIsKind, nameIsTaken, nameFold } from '../shared/rules.js';
 import { TASTES, LOVE_INTERESTS } from '../shared/hearts.js';
 import { SCENES } from '../shared/scenes.js';
 
@@ -136,6 +136,23 @@ export function validateSave(body, opts = {}) {
   }
   if (typeof body.steady === 'string' && LOVE_INTERESTS.includes(body.steady)) save.steady = body.steady;
   if (body.sound === true) save.sound = true;
+
+  // Seasons: the day's weather, farm buildings, animals and festivals done.
+  if (WEATHERS.includes(body.weather)) save.weather = body.weather;
+  if (body.buildings && typeof body.buildings === 'object' && !Array.isArray(body.buildings)) {
+    const b = Object.fromEntries(Object.keys(FARM_BUILDINGS).filter((k) => body.buildings[k] === true).map((k) => [k, true]));
+    if (Object.keys(b).length) save.buildings = b;
+  }
+  if (Array.isArray(body.animals)) {
+    const animals = body.animals.slice(0, 6).filter((a) => a && ANIMALS[a.kind] && typeof a.id === 'string' && typeof a.name === 'string'
+      && num(a.happy, 0, 100) && num(a.age, 0, 100000) && num(a.fed, -1, 1_000_000) && num(a.petted, -1, 1_000_000))
+      .map((a) => ({ id: a.id.slice(0, 24), kind: a.kind, name: a.name.slice(0, 12), happy: Math.floor(a.happy), age: Math.floor(a.age), fed: Math.floor(a.fed), petted: Math.floor(a.petted) }));
+    if (animals.length) save.animals = animals;
+  }
+  if (Array.isArray(body.festivalsDone)) {
+    const done = [...new Set(body.festivalsDone.filter((f) => typeof f === 'string' && /^\d{1,4}-(contest|dance)$/.test(f)))];
+    if (done.length) save.festivalsDone = done;
+  }
 
   // Chat memory rides along when it is the right shape, capped like the client keeps it.
   if (body.chatMemory && typeof body.chatMemory === 'object' && !Array.isArray(body.chatMemory)) {

@@ -13,7 +13,8 @@ export function clockLabel(): string {
   const m = Math.floor(s.minutes) % (24 * 60);
   const hh = Math.floor(m / 60), mm = Math.floor(m / 10) * 10 % 60;
   const h12 = ((hh + 11) % 12) + 1, ap = hh < 12 ? 'am' : 'pm';
-  return `${SEASONS[s.season]} ${s.day}  ${h12}:${String(mm).padStart(2, '0')}${ap}`;
+  const sky: Record<string, string> = { sunny: '☀', cloudy: '☁', rain: '☂', storm: '⚡', snow: '❄' };
+  return `${SEASONS[s.season]} ${s.day}  ${h12}:${String(mm).padStart(2, '0')}${ap}${s.weather ? ' ' + (sky[s.weather] ?? '') : ''}`;
 }
 
 export const G = {

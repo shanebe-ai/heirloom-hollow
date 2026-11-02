@@ -32,6 +32,7 @@ export interface Farm {
   trees: { x: number; y: number }[];
   fences: { x: number; y: number }[];
   field: { x: number; y: number; w: number; h: number };
+  coop: Lot; barn: Lot; scarecrow: { x: number; y: number };
   house: { x: number; y: number; w: number; h: number; door: { x: number; y: number } };
   pond: { x: number; y: number; w: number; h: number };
   start: { x: number; y: number };
@@ -41,6 +42,9 @@ export interface Farm {
 }
 
 /** Lays out Hazel's farm on the tile grid. */
+/** A farm building's footprint, and the pen its animals wander. */
+export interface Lot { x: number; y: number; w: number; h: number; pen: { x: number; y: number; w: number; h: number } }
+
 export function layout(): Farm {
   const ground: Ground[][] = [];
   const blocked: boolean[][] = [];
@@ -86,7 +90,8 @@ export function layout(): Farm {
   const tr = rng(42);
   const free = (x: number, y: number) => ground[y][x] === 'grass' && !blocked[y][x] &&
     !(y >= 10 && y <= 12) && !(x >= 4 && x <= 6 && y >= 5 && y <= 12) &&
-    !(x >= fx - 1 && x <= fx + fw && y >= fy - 1 && y <= fy + fh);
+    !(x >= fx - 1 && x <= fx + fw && y >= fy - 1 && y <= fy + fh) &&
+    !(x >= 10 && x <= 28 && y >= 13 && y <= 20) && !(x === 22 && y >= 4 && y <= 6);
   for (let x = 0; x < COLS; x += 2) {
     if (free(x, 0)) trees.push({ x, y: 0 });
     if (free(x, ROWS - 1) && tr() < 0.8) trees.push({ x, y: ROWS - 1 });
@@ -107,6 +112,9 @@ export function layout(): Farm {
 
   return {
     ground, blocked, trees: treesKept, fences, field: { x: fx, y: fy, w: fw, h: fh }, house, pond,
+    coop: { x: 23, y: 13, w: 3, h: 2, pen: { x: 22, y: 15, w: 6, h: 3 } },
+    barn: { x: 12, y: 14, w: 4, h: 3, pen: { x: 11, y: 17, w: 7, h: 3 } },
+    scarecrow: { x: 22, y: 5 },
     start: { x: 5, y: 7 }, bramble: { x: 9, y: 17 }, sign: { x: COLS - 3, y: 10 }, shipping: { x: 8, y: 5 },
   };
 }
@@ -186,6 +194,9 @@ export function drawFertiliser(): HTMLCanvasElement {
   return cv;
 }
 
+/** Ripe colours for the crops of every season, kept here so drawing never reaches into the rules. */
+const CROP_COLOUR: Record<string, string> = { tomato: '#e8483f', blueberry: '#4f6fd0', eggplant: '#7a4fa0', cranberry: '#c0304a', yam: '#c97a4a', kale: '#3f8f5a', snowpea: '#9be07a', radish: '#f26b9d' };
+
 const LEAF = '#5fae4a', LEAF_LIGHT = '#9be07a', STEM = '#4c8a3d';
 
 /** A crop at one growth stage: 0 to 3 growing leaf clusters, 4 is ripe and shows itself. */
@@ -220,6 +231,19 @@ export function drawCrop(crop: string, stage: number): HTMLCanvasElement {
   } else if (crop === 'potato') {
     px(c, cx - 7, base - 3, 6, 4, '#c99f6a'); px(c, cx + 2, base - 2, 6, 4, '#b8895a');
     px(c, cx - 6, base - 3, 2, 1, '#e2bd86'); px(c, cx + 3, base - 2, 2, 1, '#e2bd86');
+  } else if (crop === 'corn') {
+    for (const bx of [-6, 1]) { px(c, cx + bx, base - 18, 5, 11, '#4c8a3d'); px(c, cx + bx + 1, base - 17, 3, 8, '#ffd166'); px(c, cx + bx + 1, base - 17, 1, 8, '#f0a03c'); }
+  } else if (crop === 'melon' || crop === 'pumpkin') {
+    const col = crop === 'melon' ? '#7fc35a' : '#f08a2c';
+    px(c, cx - 8, base - 9, 16, 10, OUT); px(c, cx - 7, base - 8, 14, 8, col);
+    for (let i = -5; i <= 5; i += 4) px(c, cx + i, base - 8, 1, 8, crop === 'melon' ? '#4c8a3d' : '#c96a2a');
+    px(c, cx - 1, base - 11, 2, 3, '#6e452c');
+  } else if (crop === 'winterrose') {
+    for (const [bx, by] of [[-5, -15], [2, -12]]) { px(c, cx + bx, base + by, 6, 6, OUT); px(c, cx + bx + 1, base + by + 1, 4, 4, '#e8e8ff'); px(c, cx + bx + 2, base + by + 2, 2, 2, '#c9b6f2'); }
+  } else if (CROP_COLOUR[crop]) {
+    // Berries and roots: a few in their colour, catching the light.
+    const col = CROP_COLOUR[crop];
+    for (const [bx, by] of [[-8, -6], [3, -10], [-3, -14], [6, -4]]) { px(c, cx + bx, base + by, 5, 5, OUT); px(c, cx + bx + 1, base + by + 1, 3, 3, col); px(c, cx + bx + 1, base + by + 1, 1, 1, '#fff6e6'); }
   } else if (crop === 'tulip') {
     px(c, cx - 2, base - 16, 5, 7, '#f26b9d'); px(c, cx - 2, base - 16, 5, 2, '#f7a8c4');
     px(c, cx - 1, base - 17, 1, 2, '#f26b9d'); px(c, cx + 1, base - 17, 1, 2, '#f26b9d');
@@ -455,5 +479,50 @@ export function drawSign(): HTMLCanvasElement {
   px(c, 18, 14, 6, 26, OUT); px(c, 19, 14, 4, 26, '#9a6b48');
   px(c, 2, 4, 36, 14, OUT); px(c, 4, 6, 32, 10, '#e0a874');
   px(c, 30, 8, 4, 6, OUT); px(c, 8, 10, 18, 2, '#9a6b48');
+  return cv;
+}
+
+/** Fennick's chicken coop: a little red house on legs, with a ramp. 96 by 72. */
+export function drawCoop(): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = 96; cv.height = 72;
+  const c = cv.getContext('2d')!;
+  px(c, 8, 24, 80, 38, OUT); px(c, 10, 26, 76, 34, '#c8553d');
+  for (let x = 14; x < 84; x += 8) px(c, x, 26, 1, 34, '#a8432f');
+  px(c, 2, 10, 92, 16, OUT); px(c, 4, 12, 88, 12, '#7a4a32'); px(c, 4, 12, 88, 3, '#9a6444');
+  px(c, 38, 38, 20, 22, OUT); px(c, 40, 40, 16, 20, '#4a2826');
+  px(c, 16, 34, 14, 10, OUT); px(c, 18, 36, 10, 6, '#ffe9a8');
+  px(c, 66, 34, 14, 10, OUT); px(c, 68, 36, 10, 6, '#ffe9a8');
+  px(c, 12, 62, 4, 10, OUT); px(c, 80, 62, 4, 10, OUT);
+  px(c, 40, 60, 16, 4, '#b5784e'); px(c, 42, 64, 12, 4, '#b5784e'); px(c, 44, 68, 8, 4, '#b5784e');
+  return cv;
+}
+
+/** Fennick's barn: tall red walls, white trim, big double doors. 128 by 104. */
+export function drawBarn(): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 104;
+  const c = cv.getContext('2d')!;
+  px(c, 6, 36, 116, 68, OUT); px(c, 8, 38, 112, 66, '#b8432f');
+  for (let x = 12; x < 118; x += 8) px(c, x, 38, 1, 66, '#963422');
+  for (let i = 0; i < 18; i++) { px(c, 4 + i * 2, 36 - i * 2, 120 - i * 4, 3, OUT); px(c, 6 + i * 2, 37 - i * 2, 116 - i * 4, 1, '#6e3a2c'); }
+  px(c, 40, 56, 48, 48, '#fff6e6'); px(c, 42, 58, 44, 46, '#7a4a32'); px(c, 63, 58, 2, 46, '#fff6e6');
+  for (let k = 0; k < 44; k += 2) { px(c, 42 + k, 58 + k, 2, 2, '#fff6e6'); px(c, 84 - k, 58 + k, 2, 2, '#fff6e6'); }
+  px(c, 54, 20, 20, 16, '#fff6e6'); px(c, 56, 22, 16, 12, '#4a2826');
+  return cv;
+}
+
+/** A scarecrow in Hazel's old hat, to keep the storms honest. 32 by 52. */
+export function drawScarecrow(): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = 32; cv.height = 52;
+  const c = cv.getContext('2d')!;
+  px(c, 15, 18, 3, 34, '#6e452c');
+  px(c, 2, 22, 28, 4, '#6e452c');
+  px(c, 8, 20, 16, 16, OUT); px(c, 9, 21, 14, 14, '#5b7fc4'); px(c, 14, 21, 4, 14, '#e2bd86');
+  px(c, 0, 24, 4, 3, '#e8d18a'); px(c, 28, 24, 4, 3, '#e8d18a');
+  px(c, 10, 8, 12, 12, OUT); px(c, 11, 9, 10, 10, '#e8d18a');
+  px(c, 13, 12, 2, 2, OUT); px(c, 18, 12, 2, 2, OUT); px(c, 14, 16, 5, 1, OUT);
+  px(c, 6, 6, 20, 3, OUT); px(c, 10, 0, 12, 7, OUT); px(c, 11, 1, 10, 5, '#c96a2a'); px(c, 11, 4, 10, 1, '#f26b9d');
   return cv;
 }

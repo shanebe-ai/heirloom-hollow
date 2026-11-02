@@ -23,10 +23,30 @@ export const CROPS = {
   strawberry: { name: 'Strawberry', plural: 'strawberries', seed: 'seed_strawberry', seedCost: 40, days: 8, sell: 30, regrow: 3, seasons: [0] },
   potato: { name: 'Potato', plural: 'potatoes', seed: 'seed_potato', seedCost: 30, days: 6, sell: 60, regrow: 0, seasons: [0] },
   tulip: { name: 'Pink tulip', plural: 'pink tulips', seed: 'seed_tulip', seedCost: 25, days: 7, sell: 70, regrow: 0, seasons: [0] },
+  // Summer
+  tomato: { name: 'Tomato', plural: 'tomatoes', seed: 'seed_tomato', seedCost: 40, days: 8, sell: 45, regrow: 3, seasons: [1], color: '#e8483f' },
+  corn: { name: 'Corn', plural: 'corn', seed: 'seed_corn', seedCost: 60, days: 10, sell: 110, regrow: 0, seasons: [1, 2], color: '#ffd166' },
+  blueberry: { name: 'Blueberry', plural: 'blueberries', seed: 'seed_blueberry', seedCost: 70, days: 9, sell: 40, regrow: 4, seasons: [1], color: '#4f6fd0' },
+  melon: { name: 'Melon', plural: 'melons', seed: 'seed_melon', seedCost: 80, days: 12, sell: 250, regrow: 0, seasons: [1], color: '#7fc35a' },
+  // Autumn
+  pumpkin: { name: 'Pumpkin', plural: 'pumpkins', seed: 'seed_pumpkin', seedCost: 100, days: 13, sell: 320, regrow: 0, seasons: [2], color: '#f08a2c' },
+  eggplant: { name: 'Eggplant', plural: 'eggplants', seed: 'seed_eggplant', seedCost: 20, days: 5, sell: 60, regrow: 0, seasons: [2], color: '#7a4fa0' },
+  cranberry: { name: 'Cranberry', plural: 'cranberries', seed: 'seed_cranberry', seedCost: 120, days: 7, sell: 75, regrow: 5, seasons: [2], color: '#c0304a' },
+  yam: { name: 'Yam', plural: 'yams', seed: 'seed_yam', seedCost: 60, days: 10, sell: 160, regrow: 0, seasons: [2], color: '#c97a4a' },
+  // Winter: hardy things that like the cold
+  kale: { name: 'Winter kale', plural: 'winter kale', seed: 'seed_kale', seedCost: 30, days: 6, sell: 80, regrow: 0, seasons: [3], color: '#3f8f5a' },
+  snowpea: { name: 'Snow pea', plural: 'snow peas', seed: 'seed_snowpea', seedCost: 50, days: 8, sell: 35, regrow: 3, seasons: [3], color: '#9be07a' },
+  radish: { name: 'Frost radish', plural: 'frost radishes', seed: 'seed_radish', seedCost: 40, days: 7, sell: 110, regrow: 0, seasons: [3], color: '#f26b9d' },
+  winterrose: { name: 'Winter rose', plural: 'winter roses', seed: 'seed_winterrose', seedCost: 60, days: 9, sell: 180, regrow: 0, seasons: [3], color: '#e8e8ff', flower: true },
 };
+CROPS.tulip.flower = true;
 
 /** Everything a player can hold: produce (with a sell price) and seeds (with a buy price). */
 export const ITEMS = {
+  ...Object.fromEntries(Object.entries(CROPS).filter(([k]) => !['turnip', 'strawberry', 'potato', 'tulip'].includes(k)).flatMap(([k, c]) => [
+    [k, { name: c.name, plural: c.plural, sell: c.sell }],
+    [c.seed, { name: `${c.name} seeds`, plural: `${c.name.toLowerCase()} seeds`, buy: c.seedCost, crop: k }],
+  ])),
   turnip: { name: 'Turnip', plural: 'turnips', sell: CROPS.turnip.sell },
   strawberry: { name: 'Strawberry', plural: 'strawberries', sell: CROPS.strawberry.sell },
   potato: { name: 'Potato', plural: 'potatoes', sell: CROPS.potato.sell },
@@ -38,6 +58,11 @@ export const ITEMS = {
   seed_potato: { name: 'Potato seeds', plural: 'potato seeds', buy: CROPS.potato.seedCost, crop: 'potato' },
   seed_tulip: { name: 'Pink tulip seeds', plural: 'pink tulip seeds', buy: CROPS.tulip.seedCost, crop: 'tulip' },
   fertiliser: { name: 'Basic fertiliser', plural: 'basic fertiliser', buy: 50 },
+  // Animals and what they give
+  hay: { name: 'Hay', plural: 'hay', buy: 50 },
+  egg: { name: 'Egg', plural: 'eggs', sell: 50 },
+  milk: { name: 'Milk', plural: 'milk', sell: 125 },
+  blue_ribbon: { name: 'Blue ribbon', plural: 'blue ribbons', gift: true },
   // Food to carry: eat it from the bag, or give it as a gift.
   pie: { name: 'Slice of pie', plural: 'slices of pie', food: 'pie' },
   bread: { name: 'Loaf of bread', plural: 'loaves of bread', food: 'bread' },
@@ -98,6 +123,113 @@ export function harvestTile(save, key) {
   return cropKey;
 }
 
+/** A count of days since the farm began. */
+function dayIndexOf(save) {
+  return (save.year - 1) * 56 + save.season * 14 + save.day;
+}
+
+function seeded(n) {
+  let x = (n * 2654435761) >>> 0;
+  x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0;
+  return ((x ^ (x >>> 13)) >>> 0) / 4294967296;
+}
+
+export const WEATHERS = ['sunny', 'cloudy', 'rain', 'storm', 'snow'];
+
+/** The day's weather, decided by the date so it is the same on every phone. Hazel's first
+ *  week is always fair, so a new farmer learns to water. Storms in summer, snow in winter. */
+export function rollWeather(save) {
+  const idx = dayIndexOf(save);
+  if (save.year === 1 && save.season === 0 && save.day <= 7) return 'sunny';
+  const r = seeded(idx);
+  if (save.season === 3) return r < 0.35 ? 'snow' : r < 0.6 ? 'cloudy' : 'sunny';
+  if (save.season === 1) return r < 0.08 ? 'storm' : r < 0.2 ? 'rain' : r < 0.35 ? 'cloudy' : 'sunny';
+  return r < 0.22 ? 'rain' : r < 0.42 ? 'cloudy' : 'sunny';
+}
+
+/** Animals: chicks and calves, hens and cows. */
+export const ANIMALS = {
+  hen: { young: 'chick', grows: 3, gives: 'egg', home: 'coop', room: 4, price: 300, name: 'Chick' },
+  cow: { young: 'calf', grows: 5, gives: 'milk', home: 'barn', room: 2, price: 1500, name: 'Calf' },
+};
+export const FARM_BUILDINGS = {
+  coop: { name: 'Coop', price: 2000, about: 'Houses up to four hens. Fennick builds it beside the field.' },
+  barn: { name: 'Barn', price: 6000, about: 'Houses two cows. Fennick builds it by the pond.' },
+  scarecrow: { name: 'Scarecrow', price: 500, about: 'Keeps storms and crows off the field.' },
+};
+
+/** Overnight for animals: age, happiness, and an egg or milk from the happy ones. */
+export function animalsOvernight(save, seasonChanged = false) {
+  const lines = [];
+  const today = dayIndexOf(save) - 1; // the day that just ended
+  for (const a of save.animals ?? []) {
+    const def = ANIMALS[a.kind];
+    if (!def) continue;
+    // In summer they graze for themselves.
+    const fed = a.fed === today || (save.season === 1 && !seasonChanged);
+    const petted = a.petted === today;
+    a.happy = Math.max(0, Math.min(100, (a.happy ?? 50) + (fed ? 5 : -15) + (petted ? 6 : -2)));
+    a.age = (a.age ?? 0) + 1;
+    if (a.age === def.grows) lines.push(`${a.name} has grown into a ${a.kind}.`);
+    if (a.age > def.grows && fed && a.happy >= 30) {
+      save.inventory[def.gives] = (save.inventory[def.gives] ?? 0) + 1;
+      lines.push(`${a.name} gave you ${def.gives === 'egg' ? 'an egg' : 'some milk'}.`);
+    } else if (!fed && a.age > def.grows) {
+      lines.push(`${a.name} went hungry yesterday and gave nothing. Hay from June's ranch, in the bag, feeds them.`);
+    }
+  }
+  return lines;
+}
+
+/** Buy a young animal at the ranch: needs a home with room. */
+export function buyAnimal(save, kind, name) {
+  const def = ANIMALS[kind];
+  if (!def) return { ok: false, msg: 'June does not sell those.' };
+  if (!save.buildings?.[def.home]) return { ok: false, msg: `You need a ${def.home} first. Fennick at the smithy builds them.` };
+  const have = (save.animals ?? []).filter((a) => a.kind === kind).length;
+  if (have >= def.room) return { ok: false, msg: `Your ${def.home} is full.` };
+  if (save.coins < def.price) return { ok: false, msg: `That is ${def.price} coins. You have ${save.coins}.` };
+  const clean = String(name ?? '').replace(/[^\p{L}\p{N} ']/gu, '').trim().slice(0, 12) || `${def.name} ${have + 1}`;
+  save.coins -= def.price;
+  save.animals ??= [];
+  save.animals.push({ id: `${kind}${Date.now() % 100000}${have}`, kind, name: clean, happy: 60, age: 0, fed: -1, petted: -1 });
+  return { ok: true, msg: `${clean} the ${def.young} is yours. They will be waiting at your ${def.home}.` };
+}
+
+/** Fennick builds on the farm. */
+export function buyBuilding(save, id) {
+  const b = FARM_BUILDINGS[id];
+  if (!b) return { ok: false, msg: 'Fennick does not build that.' };
+  if (save.buildings?.[id]) return { ok: false, msg: `You already have a ${b.name.toLowerCase()}.` };
+  if (save.coins < b.price) return { ok: false, msg: `That is ${b.price} coins. You have ${save.coins}.` };
+  save.coins -= b.price;
+  save.buildings = { ...(save.buildings ?? {}), [id]: true };
+  return { ok: true, msg: `Fennick builds you a ${b.name.toLowerCase()}. It is standing on the farm by morning. Well, by now.` };
+}
+
+/** Feed an animal from the bag (hay), once a day. */
+export function feedAnimal(save, id) {
+  const a = (save.animals ?? []).find((x) => x.id === id);
+  if (!a) return { ok: false, msg: 'Nobody here by that name.' };
+  const today = dayIndexOf(save);
+  if (a.fed === today) return { ok: false, msg: `${a.name} has eaten today.` };
+  if ((save.inventory.hay ?? 0) <= 0) return { ok: false, msg: `${a.name} looks at your empty hands. Hay comes from June's ranch.` };
+  save.inventory.hay -= 1;
+  if (!save.inventory.hay) delete save.inventory.hay;
+  a.fed = today;
+  return { ok: true, msg: `You give ${a.name} some hay. Munch munch.` };
+}
+
+/** Pet an animal, once a day. */
+export function petAnimal(save, id) {
+  const a = (save.animals ?? []).find((x) => x.id === id);
+  if (!a) return { ok: false, msg: 'Nobody here by that name.' };
+  const today = dayIndexOf(save);
+  if (a.petted === today) return { ok: false, msg: `${a.name} has had a fuss already today. They look smug.` };
+  a.petted = today;
+  return { ok: true, msg: `You give ${a.name} a good scratch. They lean into it.` };
+}
+
 /** The 2am penalty: 10 percent of coins, never more than 50. */
 export function passOutPenalty(coins) {
   return Math.min(PASS_OUT_CAP, Math.floor(coins * 0.1));
@@ -135,6 +267,10 @@ export function advanceNight(save) {
     seasonChanged = true;
   }
 
+  // Today's weather: rain waters every planted tile, a storm may flatten one.
+  const weather = rollWeather(save);
+  save.weather = weather;
+
   // Crops: watered ones grow a night, dry ones pause. On a season change,
   // anything not suited to the new season withers where it stands.
   for (const tile of Object.values(save.tiles)) {
@@ -149,6 +285,22 @@ export function advanceNight(save) {
     }
     tile.watered = false;
   }
+  if (weather === 'rain' || weather === 'storm') {
+    for (const tile of Object.values(save.tiles)) if (tile.crop && !tile.dead) tile.watered = true;
+    lines.push(weather === 'rain' ? 'It is raining. The crops are watered for you today.' : 'A summer storm. The rain has watered everything.');
+  }
+  if (weather === 'storm' && !save.buildings?.scarecrow) {
+    const crops = Object.entries(save.tiles).filter(([, t]) => t.crop && !t.dead);
+    if (crops.length) {
+      const [, t] = crops[(dayIndexOf(save) * 7) % crops.length];
+      delete t.crop; delete t.age; t.watered = false;
+      lines.push('The storm flattened one of your crops in the night. A scarecrow from Fennick would have kept the wind off.');
+    }
+  }
+  if (weather === 'snow') lines.push('Snow overnight. The valley is white.');
+
+  // Animals: fed and petted ones are happy, and happy ones give.
+  lines.push(...animalsOvernight(save, seasonChanged));
 
   // Friendships cool a little after a week without a word.
   driftHearts(save);

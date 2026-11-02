@@ -28,7 +28,7 @@ export declare const SPOTS: Record<string, Spot>;
 export declare const STORE_GOODS: { id: string; name: string; price: number; about: string }[];
 export declare const FOOD: Record<string, { name: string; price: number; energy: number; place: string; daily: boolean }>;
 export declare function isRestDay(day: number): boolean;
-export declare function isOpen(id: string, minutes: number, day: number): boolean;
+export declare function isOpen(id: string, minutes: number, day: number, season?: number): boolean;
 export declare function hoursText(id: string): string;
 export declare function townLayout(): {
   ground: TownGround[][]; blocked: boolean[][]; trees: { x: number; y: number }[];

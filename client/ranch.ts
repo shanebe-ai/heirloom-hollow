@@ -14,7 +14,7 @@ type Ctx = CanvasRenderingContext2D;
 const px = (c: Ctx, x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
 const SIGN_FONT = '"IM Fell English SC", Georgia, serif';
 
-function drawCow(spots: string): HTMLCanvasElement {
+export function drawCow(spots: string): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = 40; cv.height = 32;
   const c = cv.getContext('2d')!;
@@ -27,7 +27,7 @@ function drawCow(spots: string): HTMLCanvasElement {
   return cv;
 }
 
-function drawHen(): HTMLCanvasElement {
+export function drawHen(): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = 16; cv.height = 16;
   const c = cv.getContext('2d')!;
@@ -127,7 +127,7 @@ export class Ranch extends Walker {
       const cr = this.critters.find((q) => q.img === obj);
       if (cr) {
         this.interact = { kind: 'critter', text: cr.kind === 'cow'
-          ? `${cr.name} the cow chews slowly and looks at you as if you owe her an apple. June says you can have animals of your own one day.`
+          ? `${cr.name} the cow chews slowly and looks at you as if you owe her an apple. June sells chicks and calves at the ranch house, once Fennick has built you somewhere to keep them.`
           : `${cr.name} the hen tilts her head at you, then goes back to hunting bugs.` };
         this.walkTo(PADDOCK.gate, PADDOCK.y - 2, false);
       }

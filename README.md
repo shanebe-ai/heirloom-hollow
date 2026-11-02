@@ -14,7 +14,7 @@ Live at http://37.27.80.77:3005
 * Hazel's letter and a first steps guide for new farmers
 
 **The farm**
-* Tap to walk (arrow keys or WASD on a computer). Hoe, plant, water from the pond, and pick ripe crops: turnips, strawberries, potatoes and pink tulips
+* Tap to walk (arrow keys or WASD on a computer). Hoe, plant, water from the pond, and pick ripe crops: four for each season
 * The shipping box pays overnight; sleep in the farmhouse bed, or pass out at 2am and lose a few coins
 * A day lasts 12 real minutes, dusk falls from 6pm, and seasons turn every 14 days
 * Marigold's flower stall stands on the farm, and Bramble the fox sits by the pond
@@ -42,6 +42,12 @@ Live at http://37.27.80.77:3005
 * Take away food (pie, bread, honey) to eat later or give, and little gifts at the pottery, weaving shop and library
 * A Friends page in the Farm menu, and small effects for farm work: sparkles, water drops, dust, floating hearts
 * Sound, off by default, toggled in the Farm menu and synthesised in the browser with the Web Audio API, so there are no audio files and no licences
+
+**Seasons (Milestone 4)**
+* Sixteen crops, four a season (`shared/rules.js`): turnips, strawberries, potatoes and pink tulips in spring; tomatoes, corn, blueberries and melons in summer; pumpkins, eggplant, cranberries and yams in autumn; kale, snow peas, radishes and winter roses in winter. The store only sells the season's seeds, and out of season crops wither when the season turns
+* Weather rolled by the date, so it is the same on every phone: sun, cloud, rain, summer storms and winter snow. The first week is always fair. Rain waters the field; a storm flattens one crop unless there is a scarecrow. People head indoors when it is wet. The clock shows the sky, and the map shows rain, snow, spring petals, autumn leaves and summer fireflies at night, with a tint for each season
+* Fennick at the smithy builds a coop, a barn and a scarecrow. June sells chicks, calves and hay. Animals wander their pens; tap one to feed hay and pet it. Fed and happy, hens lay eggs and cows give milk each morning. In summer they graze for themselves
+* The Flower Festival on Spring 14, 10am to 4pm (`shared/festival.js`): the shops shut, everyone gathers round the fountain under bunting, the Mayor judges a three flower contest by code (rarity, plus variety), and from 3pm you can ask someone to dance, which takes four hearts or going steady
 
 See [PLAYER_GUIDE.md](PLAYER_GUIDE.md) for how to play.
 

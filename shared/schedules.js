@@ -170,6 +170,10 @@ export const SCHEDULES = {
 };
 
 export const PEOPLE = Object.keys(SCHEDULES);
+/** Where people stand at the festival: round the fountain and across the square. */
+export const FESTIVAL_SPOTS = ['fountain_n', 'fountain_s', 'fountain_e', 'fountain_w', 'bench_n', 'bench_s', 'flowerbeds', 'square_e', 'noticeboard'];
+/** Out in the open for pleasure, not work: empty on a wet day. */
+export const LEISURE_SPOTS = new Set(['bench_n', 'bench_s', 'bridge', 'dock', 'dock_w', 'riverbank_w', 'riverbank_e', 'fountain_n', 'fountain_s', 'fountain_e', 'fountain_w', 'flowerbeds', 'square_e', 'noticeboard', 'bonsai']);
 
 /** Who strolls out to the farm today, and when: two of these, chosen by the date. */
 export const FARM_STROLLERS = ['kai', 'june', 'mayor', 'amara', 'priya', 'hana', 'rosie', 'theo', 'mira', 'silas', 'wren', 'clementine'];
@@ -193,10 +197,15 @@ export function farmVisits(day, season = 0, year = 1) {
  * Where someone is at a time on a day. Returns { at, doing, scene, route? }:
  * at is a spot name or 'home'; scene is 'town', 'farm' or 'home' (out of sight).
  */
-export function whereIs(who, minutes, day, season = 0, year = 1, steady = '') {
+export function whereIs(who, minutes, day, season = 0, year = 1, steady = '', weather = '') {
   const sched = SCHEDULES[who];
   if (!sched) return null;
   const m = minutes;
+  // Flower Festival: the whole valley is in the square.
+  if (season === 0 && day === 14 && m >= hm('10:00') && m < hm('16:00')) {
+    const i = PEOPLE.indexOf(who);
+    return { at: FESTIVAL_SPOTS[i % FESTIVAL_SPOTS.length], doing: 'at the Flower Festival in the square', scene: 'town' };
+  }
   // Going steady: they walk out to the farm every evening.
   if (steady === who && m >= hm(STEADY_VISIT[0]) && m < hm(STEADY_VISIT[1])) {
     return { at: 'farm_c', doing: 'visiting the farmer they are going steady with, on Hazel\'s farm', scene: 'farm' };
@@ -211,6 +220,10 @@ export function whereIs(who, minutes, day, season = 0, year = 1, steady = '') {
     if (hm(s.from) <= m && (!cur || hm(s.from) >= hm(cur.from))) cur = s;
   }
   if (!cur || cur.at === 'home') return { at: 'home', doing: 'at home', scene: 'home' };
+  // Wet or snowy days send people indoors from the benches and the riverbank; workers stay at their doors, and the fishermen fish anyway.
+  if ((weather === 'rain' || weather === 'storm' || weather === 'snow') && LEISURE_SPOTS.has(cur.at) && who !== 'theo' && who !== 'gull') {
+    return { at: 'home', doing: `staying in out of the ${weather === 'snow' ? 'snow' : 'rain'}`, scene: 'home' };
+  }
   if (cur.at === 'route') {
     // One door every twenty game minutes, round and round.
     const i = Math.floor((m - hm(cur.from)) / 20) % cur.route.length;

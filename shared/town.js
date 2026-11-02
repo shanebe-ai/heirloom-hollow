@@ -107,11 +107,13 @@ export function ranchLayout() {
 export const BUILDING = Object.fromEntries([...BUILDINGS, ...RANCH_BUILDINGS].map((b) => [b.id, b]));
 
 /** Is this place open at this time on this day? Homes never are. */
-export function isOpen(id, minutes, day) {
+export function isOpen(id, minutes, day, season = -1) {
   const b = BUILDING[id];
   if (!b || !b.hours) return false;
   if (b.rest && isRestDay(day)) return false;
   const m = minutes % (24 * 60);
+  // Flower Festival: everyone is in the square, every door is shut.
+  if (season === 0 && day === 14 && m >= 10 * 60 && m < 16 * 60) return false;
   return m >= hm(b.hours[0]) && m < hm(b.hours[1]);
 }
 
@@ -225,7 +227,7 @@ export function buyToCarry(save, item) {
   const place = food?.place ?? giftPlace;
   const price = food?.price ?? ITEMS[item]?.buy;
   if (!place || !price) return { ok: false, msg: 'That is not for sale here.' };
-  if (!isOpen(place, save.minutes, save.day)) return { ok: false, msg: `${BUILDING[place].name} is closed. ${hoursText(place)}` };
+  if (!isOpen(place, save.minutes, save.day, save.season)) return { ok: false, msg: `${BUILDING[place].name} is closed. ${hoursText(place)}` };
   if (save.coins < price) return { ok: false, msg: `That is ${price} coins. You have ${save.coins}.` };
   save.coins -= price;
   save.inventory[item] = (save.inventory[item] ?? 0) + 1;
@@ -276,7 +278,7 @@ export function hadToday(save, food) {
 export function eat(save, food) {
   const f = FOOD[food];
   if (!f) return { ok: false, msg: 'That is not on the menu.' };
-  if (!isOpen(f.place, save.minutes, save.day)) return { ok: false, msg: `The ${BUILDING[f.place].name} is closed. ${hoursText(f.place)}` };
+  if (!isOpen(f.place, save.minutes, save.day, save.season)) return { ok: false, msg: `The ${BUILDING[f.place].name} is closed. ${hoursText(f.place)}` };
   if (f.daily && hadToday(save, food)) return { ok: false, msg: `You have had your ${f.name.toLowerCase()} today. Come back tomorrow.` };
   if (save.coins < f.price) return { ok: false, msg: `${f.name} is ${f.price} coins. You have ${save.coins}.` };
   if (save.energy >= MAX_ENERGY) return { ok: false, msg: 'You are full of beans already. Save it for later.' };
@@ -290,8 +292,8 @@ export function eat(save, food) {
 
 /** Buy one thing at the General Store: a seed, fertiliser, or the bigger can. */
 export function buyAtStore(save, id) {
-  if (!isOpen('store', save.minutes, save.day)) return { ok: false, msg: `The General Store is closed. ${hoursText('store')}` };
-  const crop = Object.values(CROPS).find((c) => c.seed === id);
+  if (!isOpen('store', save.minutes, save.day, save.season)) return { ok: false, msg: `The General Store is closed. ${hoursText('store')}` };
+  const crop = Object.values(CROPS).find((c) => c.seed === id && c.seasons.includes(save.season));
   const good = STORE_GOODS.find((g) => g.id === id);
   const price = crop ? crop.seedCost : good?.price;
   if (!price) return { ok: false, msg: 'They do not sell that here.' };
