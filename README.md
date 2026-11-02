@@ -2,6 +2,8 @@
 
 A cosy farming life game for phones. Inherit your grandmother's overgrown farm, fall in love, raise a family, and one day hand the farm to your child, who carries on as the next player.
 
+New here? Read the [player guide](PLAYER_GUIDE.md).
+
 Live at http://37.27.80.77:3005
 
 ## What works so far
@@ -32,6 +34,16 @@ Live at http://37.27.80.77:3005
 * All 24 townsfolk keep daily schedules (`shared/schedules.js`): they walk between their spots as the clock passes the times, go home at night, and two of them stroll out to the farm each day
 * Names show above people when you are near or tap them
 * Tap anyone to talk. They answer in their own voice with a face to match, and know where they are and what they are doing
+
+**Hearts (Milestone 3)**
+* Everyone has ten hearts, counted by code: the first chat each day, gifts, and five times the gift on their birthday. A week without a word cools a friendship, never below a heart already earned
+* Gifts from the bag while talking, one a day each. Each person loves, likes and dislikes particular things (`shared/hearts.js`); the game decides the points and the AI only hears how they feel about it, and reacts in voice and face
+* 51 hand written scenes (`shared/scenes.js`): each love interest at 2, 4, 6 and 8 hearts in their usual places, and a thank you from everyone else at 5. At 8 hearts a love interest asks to go steady, a real choice; yes ends with a first kiss, shown simply, and they visit the farm every evening after. The game is PG 13
+* Take away food (pie, bread, honey) to eat later or give, and little gifts at the pottery, weaving shop and library
+* A Friends page in the Farm menu, and small effects for farm work: sparkles, water drops, dust, floating hearts
+* Sound, off by default, toggled in the Farm menu and synthesised in the browser with the Web Audio API, so there are no audio files and no licences
+
+See [PLAYER_GUIDE.md](PLAYER_GUIDE.md) for how to play.
 
 ## The townsfolk's voices
 

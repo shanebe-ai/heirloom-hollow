@@ -213,6 +213,42 @@ export const SPOTS = {
   farm_f: { scene: 'farm', x: 26, y: 8 },
 };
 
+/** Food you can take away to eat later or give: where, and what it costs. */
+export const TAKEAWAY = { pie: { place: 'cafe', price: 80 }, bread: { place: 'bakery', price: 40 }, honey: { place: 'honey_shed', price: 25 } };
+/** One little giftable thing at a few shops. */
+export const SHOP_GIFTS = { pottery: 'clay_cup', weaving: 'ribbon', library: 'book' };
+
+/** Buy something to carry away: food or a little gift. Hours apply; no daily limit on buying. */
+export function buyToCarry(save, item) {
+  const food = TAKEAWAY[item];
+  const giftPlace = Object.entries(SHOP_GIFTS).find(([, i]) => i === item)?.[0];
+  const place = food?.place ?? giftPlace;
+  const price = food?.price ?? ITEMS[item]?.buy;
+  if (!place || !price) return { ok: false, msg: 'That is not for sale here.' };
+  if (!isOpen(place, save.minutes, save.day)) return { ok: false, msg: `${BUILDING[place].name} is closed. ${hoursText(place)}` };
+  if (save.coins < price) return { ok: false, msg: `That is ${price} coins. You have ${save.coins}.` };
+  save.coins -= price;
+  save.inventory[item] = (save.inventory[item] ?? 0) + 1;
+  return { ok: true, msg: `${ITEMS[item].name} for ${price} coins, to take with you. You have ${save.coins} coins.` };
+}
+
+/** Eat carried food from the bag: same energy and the same once a day rule as eating in. */
+export function eatFromBag(save, item) {
+  const food = ITEMS[item]?.food;
+  const f = food && FOOD[food];
+  if (!f) return { ok: false, msg: 'You cannot eat that.' };
+  if ((save.inventory[item] ?? 0) <= 0) return { ok: false, msg: 'You do not have any.' };
+  if (f.daily && hadToday(save, food)) return { ok: false, msg: `You have had your ${f.name.toLowerCase()} today. Save it for tomorrow, or give it to someone.` };
+  if (save.energy >= MAX_ENERGY) return { ok: false, msg: 'You are full of beans already. Save it for later.' };
+  save.inventory[item] -= 1;
+  if (!save.inventory[item]) delete save.inventory[item];
+  const before = save.energy;
+  save.energy = Math.min(MAX_ENERGY, save.energy + f.energy);
+  if (save.meals?.stamp !== dayStamp(save)) save.meals = { stamp: dayStamp(save), had: [] };
+  if (!save.meals.had.includes(food)) save.meals.had.push(food);
+  return { ok: true, msg: `You eat the ${f.name.toLowerCase()}. Energy up ${save.energy - before}.` };
+}
+
 /** The General Store's shelves, beyond the seeds. */
 export const STORE_GOODS = [
   { id: 'fertiliser', name: 'Basic fertiliser', price: 50, about: 'Spread it on tilled soil. The crop there grows one extra stage on its first watered night.' },

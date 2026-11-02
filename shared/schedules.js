@@ -175,6 +175,8 @@ export const PEOPLE = Object.keys(SCHEDULES);
 export const FARM_STROLLERS = ['kai', 'june', 'mayor', 'amara', 'priya', 'hana', 'rosie', 'theo', 'mira', 'silas', 'wren', 'clementine'];
 const FARM_SPOTS = ['farm_a', 'farm_b', 'farm_c', 'farm_d', 'farm_e', 'farm_f'];
 export const FARM_WINDOWS = [['10:00', '12:00'], ['14:00', '16:00']];
+/** When someone going steady with the farmer comes to visit. */
+export const STEADY_VISIT = ['16:30', '18:00'];
 
 export function farmVisits(day, season = 0, year = 1) {
   const n = ((year - 1) * 4 + season) * 14 + day;
@@ -191,10 +193,14 @@ export function farmVisits(day, season = 0, year = 1) {
  * Where someone is at a time on a day. Returns { at, doing, scene, route? }:
  * at is a spot name or 'home'; scene is 'town', 'farm' or 'home' (out of sight).
  */
-export function whereIs(who, minutes, day, season = 0, year = 1) {
+export function whereIs(who, minutes, day, season = 0, year = 1, steady = '') {
   const sched = SCHEDULES[who];
   if (!sched) return null;
   const m = minutes;
+  // Going steady: they walk out to the farm every evening.
+  if (steady === who && m >= hm(STEADY_VISIT[0]) && m < hm(STEADY_VISIT[1])) {
+    return { at: 'farm_c', doing: 'visiting the farmer they are going steady with, on Hazel\'s farm', scene: 'farm' };
+  }
   const visit = farmVisits(day, season, year).find((v) => v.who === who && m >= v.from && m < v.to);
   if (visit) return { at: visit.at, doing: "strolling round Hazel's farm to see how the new farmer is getting on", scene: 'farm' };
   const rest = isRestDay(day);

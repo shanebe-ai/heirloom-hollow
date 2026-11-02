@@ -78,6 +78,22 @@
     #say button { font: 600 17px 'Pixelify Sans', monospace; color: var(--paper); background: #c9705a;
       border: 3px solid var(--ink); border-radius: 8px; padding: 0 12px; }
     #say.hidden { display: none; }
+    #say #giftBtn { background: #f26b9d; }
+    #talk .hearts { color: #f26b9d; font-size: 15px; letter-spacing: 1px; margin: -2px 0 4px; }
+    #talk .hearts.steady { color: #e0405a; }
+    #sceneBar { display: flex; gap: 8px; margin-top: 8px; }
+    #sceneBar button { flex: 1; font: 600 17px 'Pixelify Sans', monospace; color: var(--paper); background: #c9705a;
+      border: 3px solid var(--ink); border-radius: 10px; padding: 8px; }
+    #sceneBar #sceneYes { background: #e0405a; }
+    #sceneBar .hidden, #sceneBar.hidden { display: none; }
+    #kiss { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+      background: rgba(255, 220, 230, 0); transition: background .8s; z-index: 15; }
+    #kiss img { width: 192px; height: 192px; image-rendering: pixelated; opacity: 0; transform: scale(.8); transition: opacity .8s, transform .8s; }
+    #kiss .heart { position: absolute; font-size: 90px; color: #e0405a; opacity: 0; transform: scale(.4); transition: opacity .6s .4s, transform .6s .4s; text-shadow: 0 3px 0 #4a2826; }
+    #kiss.on { background: rgba(255, 220, 230, .65); }
+    #kiss.on img { opacity: 1; transform: scale(1); }
+    #kiss.on .heart { opacity: 1; transform: scale(1) translate(70px, -70px); }
+    #friendsList .row .grow .sub { color: #f26b9d; letter-spacing: 1px; }
     .panel { position: fixed; left: 10px; right: 10px; bottom: 88px; max-width: 620px; margin: 0 auto;
       display: none; z-index: 7; background: var(--paper); border: 4px solid var(--ink); border-radius: 14px;
       padding: 12px; box-shadow: 0 5px 0 var(--edge); max-height: 58vh; overflow-y: auto; }
@@ -164,10 +180,17 @@
     <img alt="">
     <div class="text">
       <div class="who"></div>
+      <div class="hearts"></div>
       <div class="line"></div>
+      <div id="sceneBar" class="hidden">
+        <button type="button" id="sceneNext">Next</button>
+        <button type="button" id="sceneYes" class="hidden">Yes</button>
+        <button type="button" id="sceneNo" class="hidden">Not now</button>
+      </div>
       <form id="say" autocomplete="off">
         <input id="said" maxlength="200" placeholder="Say something..." enterkeyhint="send">
         <button type="submit">Say</button>
+        <button type="button" id="giftBtn">Gift</button>
       </form>
     </div>
   </div>
@@ -197,6 +220,18 @@
     <button class="x" data-close aria-label="Close">×</button>
     <h2>Which seeds?</h2>
     <div id="seedList"></div>
+  </div>
+  <div id="kiss"><img class="a" alt=""><div class="heart">♥</div></div>
+  <div class="panel" id="giftPanel">
+    <button class="x" data-close aria-label="Close">×</button>
+    <h2 id="giftTitle">A gift</h2>
+    <p class="note">One gift a day each. Everyone has things they love, and a few they really don't.</p>
+    <div id="giftList"></div>
+  </div>
+  <div class="panel" id="friendsPanel">
+    <button class="x" data-close aria-label="Close">×</button>
+    <h2>Friends</h2>
+    <div id="friendsList"></div>
   </div>
   <div class="panel" id="infoPanel">
     <h2 id="infoTitle"></h2>
@@ -284,6 +319,8 @@
     <input id="farmCodeInput" placeholder="Paste a farm code here" autocomplete="off">
     <div class="bigrow"><button class="pbtn soft" id="useCode">Use this code</button></div>
     <div class="bigrow"><button class="pbtn" id="letterBtn">Read Hazel's letter</button></div>
+    <div class="bigrow"><button class="pbtn soft" id="friendsBtn">Friends</button></div>
+    <div class="bigrow"><button class="pbtn" id="soundBtn">Sound: off</button></div>
     <div class="bigrow"><button class="pbtn" id="logoutBtn">Log out of this phone</button></div>
     <p class="note">Logging out keeps your farm saved. Log back in with your farmer's name and password.</p>
     <p class="note">Switching codes loads that farm and leaves this one saved as it is.</p>

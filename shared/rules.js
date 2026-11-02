@@ -2,6 +2,8 @@
 // they take a save object and return what changed, so the same code that runs
 // in the browser can be tested here. Game code decides; nothing in here talks.
 
+import { driftHearts } from './hearts.js';
+
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const DAYS_PER_SEASON = 14;
 export const DAY_START = 6 * 60; // 6:00am, in minutes from midnight
@@ -36,6 +38,14 @@ export const ITEMS = {
   seed_potato: { name: 'Potato seeds', plural: 'potato seeds', buy: CROPS.potato.seedCost, crop: 'potato' },
   seed_tulip: { name: 'Pink tulip seeds', plural: 'pink tulip seeds', buy: CROPS.tulip.seedCost, crop: 'tulip' },
   fertiliser: { name: 'Basic fertiliser', plural: 'basic fertiliser', buy: 50 },
+  // Food to carry: eat it from the bag, or give it as a gift.
+  pie: { name: 'Slice of pie', plural: 'slices of pie', food: 'pie' },
+  bread: { name: 'Loaf of bread', plural: 'loaves of bread', food: 'bread' },
+  honey: { name: 'Jar of honey', plural: 'jars of honey', food: 'honey' },
+  // Little things from the shops, for giving.
+  clay_cup: { name: 'Clay cup', plural: 'clay cups', buy: 60, gift: true },
+  ribbon: { name: 'Silk ribbon', plural: 'silk ribbons', buy: 45, gift: true },
+  book: { name: 'Storybook', plural: 'storybooks', buy: 50, gift: true },
 };
 
 /** A brand new farm: Spring 1 of year 1, 500 coins, 10 turnip seeds, a full can,
@@ -139,6 +149,9 @@ export function advanceNight(save) {
     }
     tile.watered = false;
   }
+
+  // Friendships cool a little after a week without a word.
+  driftHearts(save);
 
   return { lines, payout, seasonChanged };
 }

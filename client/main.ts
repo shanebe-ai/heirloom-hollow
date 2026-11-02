@@ -6,6 +6,7 @@ import { G, loadGame, startAutosave, tileAt, tileKey, markStep, guideActive } fr
 import { initUI, refreshHud, openShip, showSummary, toast, info, anyPanelOpen } from './ui';
 import { ENERGY_COSTS, CROPS, ITEMS, cropStage, isRipe, harvestTile } from '../shared/rules.js';
 import { canCapacity, ENTRY_ROW } from '../shared/town.js';
+import { play } from './sound';
 import { House } from './house';
 
 import { Walker, ALL_SHEETS, DIRS, type Dir } from './walker';
@@ -203,12 +204,15 @@ class Farmyard extends Walker {
         worked = true;
         step = 'hoe';
       }
+      if (worked) { this.fxDust(x * T + 16, y * T + 22); play('hoe'); }
     } else if (G.selectedTool === 'can') {
       if (this.farm.ground[y]?.[x] === 'water') {
         if (s.can < cap) { s.can = cap; toast('You fill the can at the pond.'); worked = true; }
       } else if (tile?.crop && !tile.watered && !tile.dead) {
         if (s.can <= 0) { toast('The can is empty. Fill it at the pond.'); return; }
         tile.watered = true;
+        this.fxDrops(x * T + 16, y * T + 20);
+        play('water');
         s.can -= 1;
         s.energy -= ENERGY_COSTS.water;
         worked = true;
@@ -236,12 +240,15 @@ class Farmyard extends Walker {
           tile.watered = false;
           worked = true;
           step = 'plant';
+          play('plant');
         }
       }
     } else if (G.selectedTool === 'hand') {
       const gained = harvestTile(s, key);
       if (gained) {
         toast(`Picked a ${ITEMS[gained].name.toLowerCase()}.`);
+        this.fxSparkle(x * T + 16, y * T + 12);
+        play('harvest');
         worked = true;
         step = 'harvest';
       }

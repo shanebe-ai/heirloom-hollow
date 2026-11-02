@@ -6,6 +6,8 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CROPS, ITEMS, GUIDE_STEP_IDS, FARMER_LOOKS, nameIsKind, nameIsTaken, nameFold } from '../shared/rules.js';
+import { TASTES, LOVE_INTERESTS } from '../shared/hearts.js';
+import { SCENES } from '../shared/scenes.js';
 
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TILE_KEY_RE = /^(\d{1,2}),(\d{1,2})$/;
@@ -113,6 +115,27 @@ export function validateSave(body, opts = {}) {
       : [];
     save.guide = { seen: body.guide.seen === true, off: body.guide.off === true, done };
   }
+
+  // Hearts and their bookkeeping: only known people, only whole numbers in range.
+  const perPerson = (v, max) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const out = {};
+    for (const [who, n] of Object.entries(v)) if (TASTES[who] && num(n, 0, max) && Number.isInteger(n)) out[who] = n;
+    return Object.keys(out).length ? out : undefined;
+  };
+  const hearts = perPerson(body.hearts, 1000);
+  if (hearts) save.hearts = hearts;
+  const talked = perPerson(body.talked, 1_000_000);
+  if (talked) save.talked = talked;
+  const gifted = perPerson(body.gifted, 1_000_000);
+  if (gifted) save.gifted = gifted;
+  if (Array.isArray(body.scenesSeen)) {
+    const ids = new Set(SCENES.map((s) => s.id));
+    const seen = [...new Set(body.scenesSeen.filter((id) => ids.has(id)))];
+    if (seen.length) save.scenesSeen = seen;
+  }
+  if (typeof body.steady === 'string' && LOVE_INTERESTS.includes(body.steady)) save.steady = body.steady;
+  if (body.sound === true) save.sound = true;
 
   // Chat memory rides along when it is the right shape, capped like the client keeps it.
   if (body.chatMemory && typeof body.chatMemory === 'object' && !Array.isArray(body.chatMemory)) {

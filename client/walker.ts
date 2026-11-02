@@ -5,7 +5,10 @@
 import Phaser from 'phaser';
 import { T } from './world';
 import { G, saveGame, sleepNight, farmerKey, farmerPack, GAME_MIN_PER_MS, clockLabel } from './state';
-import { anyPanelOpen, closePanels, fade, openStall } from './ui';
+import { anyPanelOpen, closePanels, fade, openStall, toast, openGiftPicker } from './ui';
+import { heartsOf, talkedTo, giveGift, canGift, isBirthday, LOVE_INTERESTS } from '../shared/hearts.js';
+import { sceneFor, type Scene, type SceneLine } from '../shared/scenes.js';
+import { play } from './sound';
 import { SEASONS, DAY_END, TIRED_BELOW } from '../shared/rules.js';
 import { SPOTS, BUILDING } from '../shared/town.js';
 import { PEOPLE, whereIs, homeOf, homeScene, SCENE_ORDER } from '../shared/schedules.js';
@@ -133,6 +136,15 @@ export abstract class Walker extends Phaser.Scene {
       domWired = true;
       document.getElementById('talk')!.addEventListener('pointerdown', (e) => e.stopPropagation());
       document.getElementById('bye')!.addEventListener('click', () => active?.closeTalk());
+      document.getElementById('giftBtn')!.addEventListener('click', () => {
+        const who = active?.chatWith;
+        if (!who || active!.waiting || active!.inScene) return;
+        if (!canGift(G.save, who.key)) { toast(`You have already given ${who.name} something today.`); return; }
+        openGiftPicker(who.name, (item) => void active?.gift(who, item));
+      });
+      document.getElementById('sceneNext')!.addEventListener('click', () => active?.sceneStep());
+      document.getElementById('sceneYes')!.addEventListener('click', () => active?.sceneChoose(true));
+      document.getElementById('sceneNo')!.addEventListener('click', () => active?.sceneChoose(false));
       document.getElementById('say')!.addEventListener('submit', (e) => {
         e.preventDefault();
         const input = document.getElementById('said') as HTMLInputElement;
@@ -373,13 +385,13 @@ export abstract class Walker extends Phaser.Scene {
     this.lastSync = this.time.now;
     const s = G.save;
     for (const key of PEOPLE) {
-      const w = whereIs(key, s.minutes, s.day, s.season, s.year)!;
+      const w = whereIs(key, s.minutes, s.day, s.season, s.year, s.steady ?? '')!;
       const here = w.scene === this.where;
       let p = this.people.find((q) => q.key === key);
       if (here && (!p || p.leaving)) {
         if (p) { p.leaving = false; } else {
           // Arriving: at the spot when the scene opens, otherwise in through a gate or their door.
-          const before = whereIs(key, s.minutes - 30, s.day, s.season, s.year)!;
+          const before = whereIs(key, s.minutes - 30, s.day, s.season, s.year, s.steady ?? '')!;
           const start = initial ? this.spotTile(w.at, key) : this.gateFor(before.scene, key);
           p = this.spawn(key, start);
         }
@@ -467,6 +479,7 @@ export abstract class Walker extends Phaser.Scene {
       img.style.transform = 'scale(3)';
       img.style.margin = '32px';
       box.querySelector('.who')!.textContent = 'Bramble';
+      box.querySelector('.hearts')!.textContent = '';
       line.textContent = Phaser.Utils.Array.GetRandom(BRAMBLE_LINES);
       line.classList.remove('waiting');
       form.classList.add('hidden'); // foxes don't chat
@@ -476,6 +489,7 @@ export abstract class Walker extends Phaser.Scene {
       img.src = `assets/portraits/${who.key}_neutral.png`;
       box.querySelector('.who')!.textContent = who.name;
       form.classList.remove('hidden');
+      this.drawHearts(who.key);
       // They stop, turn to face you, and wait while you talk.
       who.held = true;
       who.path = [];
@@ -485,18 +499,172 @@ export abstract class Walker extends Phaser.Scene {
       const back: Dir = who.dir === 'left' ? 'right' : who.dir === 'right' ? 'left' : who.dir === 'up' ? 'down' : 'up';
       this.playerDir = back;
       this.stand(this.player, back);
+      const scene = sceneFor(G.save, who.key, who.at);
+      box.classList.add('open');
+      if (scene) { this.startScene(who, scene); return; }
+      // The first chat each day counts for a little.
+      if (talkedTo(G.save, who.key) > 0) this.heartUp(who);
       void this.ask(who, '');
     }
     box.classList.add('open');
   }
 
+  /** The row of hearts under a name: filled for each whole heart. */
+  drawHearts(key: string) {
+    const el = document.querySelector('#talk .hearts')!;
+    const h = heartsOf(G.save, key);
+    el.textContent = '♥'.repeat(h) + '♡'.repeat(10 - h);
+    el.classList.toggle('steady', G.save.steady === key);
+  }
+
+  /** A heart level up: a floating heart over them, a sound, and a word. */
+  heartUp(who: Person) {
+    this.drawHearts(who.key);
+    this.fxHearts(who.sprite.x, who.sprite.y - 44, 3);
+    play('heart');
+    toast(`${who.name}: ${heartsOf(G.save, who.key)} hearts.`);
+  }
+
+  /** Give something from the bag. Code decides the points; the AI reacts in voice. */
+  async gift(who: Person, item: string) {
+    const r = giveGift(G.save, who.key, item);
+    if (!r.ok) { toast(r.msg ?? 'Not now.'); return; }
+    document.getElementById('talk')!.classList.add('open');
+    this.talking = true;
+    if (r.taste === 'loved' || r.taste === 'liked') { this.fxHearts(who.sprite.x, who.sprite.y - 44, r.taste === 'loved' ? 4 : 2); play('heart'); }
+    if (r.gained && r.gained > 0) this.heartUp(who);
+    this.drawHearts(who.key);
+    void saveGame();
+    await this.ask(who, '', item, r.birthday === true);
+  }
+
+  // ---- Heart scenes ----
+
+  inScene = false;
+  private heartScene: { who: Person; lines: SceneLine[]; i: number; base: Scene; choosing: boolean } | null = null;
+
+  startScene(who: Person, scene: Scene) {
+    this.inScene = true;
+    this.heartScene = { who, lines: scene.lines, i: 0, base: scene, choosing: false };
+    document.getElementById('say')!.classList.add('hidden');
+    document.getElementById('sceneBar')!.classList.remove('hidden');
+    this.showSceneLine();
+  }
+
+  private showSceneLine() {
+    const sc = this.heartScene!;
+    const [speaker, mood, text] = sc.lines[sc.i];
+    const box = document.getElementById('talk')!;
+    const name = G.save.profile?.name ?? 'Farmer';
+    const said = text.replace(/\{name\}/g, name);
+    box.querySelector('.line')!.textContent = speaker === 'you' ? `You: ${said}` : said;
+    box.querySelector('.line')!.classList.remove('waiting');
+    if (speaker !== 'you') box.querySelector('img')!.src = `assets/portraits/${speaker}_${mood || 'neutral'}.png`;
+    const last = sc.i === sc.lines.length - 1;
+    const asking = last && sc.base.steady && !sc.choosing;
+    document.getElementById('sceneNext')!.classList.toggle('hidden', !!asking);
+    document.getElementById('sceneYes')!.classList.toggle('hidden', !asking);
+    document.getElementById('sceneNo')!.classList.toggle('hidden', !asking);
+    (document.getElementById('sceneNext') as HTMLButtonElement).textContent = last ? 'Done' : 'Next';
+  }
+
+  sceneStep() {
+    const sc = this.heartScene;
+    if (!sc) return;
+    if (sc.i < sc.lines.length - 1) { sc.i++; this.showSceneLine(); return; }
+    this.endScene();
+  }
+
+  sceneChoose(yes: boolean) {
+    const sc = this.heartScene;
+    if (!sc || !sc.base.steady) return;
+    sc.choosing = true;
+    sc.lines = (yes ? sc.base.yes : sc.base.no) ?? [];
+    sc.i = 0;
+    if (yes) {
+      G.save.steady = sc.who.key;
+      this.drawHearts(sc.who.key);
+    }
+    if (!sc.lines.length) { this.endScene(); return; }
+    this.showSceneLine();
+    if (yes) window.setTimeout(() => this.kiss(sc.who), 900);
+  }
+
+  /** The first kiss: shown simply. A heart, a soft fade, and that is all. */
+  kiss(who: Person) {
+    const k = document.getElementById('kiss')!;
+    (k.querySelector('.a') as HTMLImageElement).src = `assets/portraits/${who.key}_shy.png`;
+    k.classList.add('on');
+    play('kiss');
+    this.fxHearts(who.sprite.x, who.sprite.y - 44, 8);
+    window.setTimeout(() => k.classList.remove('on'), 2600);
+  }
+
+  private endScene() {
+    const sc = this.heartScene!;
+    G.save.scenesSeen = [...new Set([...(G.save.scenesSeen ?? []), sc.base.id])];
+    this.inScene = false;
+    this.heartScene = null;
+    document.getElementById('sceneBar')!.classList.add('hidden');
+    document.getElementById('say')!.classList.remove('hidden');
+    void saveGame();
+    void this.ask(sc.who, '');
+  }
+
+  // ---- Little effects ----
+
+  private fxTex(key: string, draw: (c: CanvasRenderingContext2D) => void, w: number, h: number) {
+    if (this.textures.exists(key)) return;
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    draw(cv.getContext('2d')!);
+    this.textures.addCanvas(key, cv);
+  }
+
+  fxHearts(x: number, y: number, n: number) {
+    this.fxTex('fxHeart', (c) => {
+      const px = (a: number, b: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(a, b, w, h); };
+      px(1, 0, 2, 1, '#4a2826'); px(5, 0, 2, 1, '#4a2826'); px(0, 1, 8, 3, '#4a2826'); px(1, 4, 6, 1, '#4a2826'); px(2, 5, 4, 1, '#4a2826'); px(3, 6, 2, 1, '#4a2826');
+      px(1, 1, 2, 2, '#f26b9d'); px(5, 1, 2, 2, '#f26b9d'); px(1, 2, 6, 2, '#f26b9d'); px(2, 4, 4, 1, '#f26b9d'); px(3, 5, 2, 1, '#f26b9d'); px(2, 1, 1, 1, '#f7a8c4');
+    }, 8, 7);
+    for (let i = 0; i < n; i++) {
+      const h = this.add.image(x + (Math.random() * 24 - 12), y, 'fxHeart').setDepth(9500).setScale(1.5);
+      this.tweens.add({ targets: h, y: y - 30 - Math.random() * 20, alpha: 0, duration: 900 + Math.random() * 500, delay: i * 90, onComplete: () => h.destroy() });
+    }
+  }
+
+  fxSparkle(x: number, y: number) {
+    this.fxTex('fxSpark', (c) => { c.fillStyle = '#fff6b0'; c.fillRect(2, 0, 1, 5); c.fillRect(0, 2, 5, 1); c.fillStyle = '#ffffff'; c.fillRect(2, 2, 1, 1); }, 5, 5);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const s = this.add.image(x, y, 'fxSpark').setDepth(9500).setScale(1.5);
+      this.tweens.add({ targets: s, x: x + Math.cos(a) * 18, y: y + Math.sin(a) * 14 - 8, alpha: 0, duration: 600, onComplete: () => s.destroy() });
+    }
+  }
+
+  fxDrops(x: number, y: number) {
+    this.fxTex('fxDrop', (c) => { c.fillStyle = '#4fa8d0'; c.fillRect(1, 0, 1, 1); c.fillRect(0, 1, 3, 2); c.fillStyle = '#bfe9f7'; c.fillRect(0, 1, 1, 1); }, 3, 3);
+    for (let i = 0; i < 7; i++) {
+      const d = this.add.image(x + Math.random() * 16 - 8, y - 14, 'fxDrop').setDepth(9500).setScale(1.5);
+      this.tweens.add({ targets: d, y: y + 4 + Math.random() * 6, alpha: 0.2, duration: 380 + Math.random() * 200, delay: i * 40, onComplete: () => d.destroy() });
+    }
+  }
+
+  fxDust(x: number, y: number) {
+    this.fxTex('fxDust', (c) => { c.fillStyle = '#c99f6a'; c.fillRect(0, 0, 3, 3); c.fillStyle = '#e2bd86'; c.fillRect(1, 0, 1, 1); }, 3, 3);
+    for (let i = 0; i < 6; i++) {
+      const d = this.add.image(x, y, 'fxDust').setDepth(9500).setScale(1.5);
+      this.tweens.add({ targets: d, x: x + Math.random() * 28 - 14, y: y - 6 - Math.random() * 10, alpha: 0, duration: 450, onComplete: () => d.destroy() });
+    }
+  }
+
   /** One exchange with the server: greet them when `said` is empty, otherwise say it. */
-  async ask(who: Person, said: string) {
+  async ask(who: Person, said: string, gift?: string, birthday = false) {
     const box = document.getElementById('talk')!;
     const line = box.querySelector('.line')!;
     const img = box.querySelector('img')!;
     this.waiting = true;
-    line.textContent = said ? `You: ${said}` : '...';
+    line.textContent = said ? `You: ${said}` : gift ? '...' : '...';
     line.classList.add('waiting');
     const history = this.memory[who.key] ?? [];
     const s = G.save;
@@ -507,7 +675,10 @@ export abstract class Walker extends Phaser.Scene {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           who: who.key, said, history,
-          context: { time: clockLabel().replace(/^\S+ \d+\s+/, ''), season: SEASONS[s.season], day: s.day, year: s.year, minutes: Math.floor(s.minutes) },
+          context: {
+            time: clockLabel().replace(/^\S+ \d+\s+/, ''), season: SEASONS[s.season], day: s.day, year: s.year, minutes: Math.floor(s.minutes),
+            hearts: heartsOf(s, who.key), steady: s.steady === who.key, gift, birthday: birthday || (gift ? isBirthday(s, who.key) : false),
+          },
         }),
       });
       if (res.ok) reply = await res.json();
@@ -519,6 +690,7 @@ export abstract class Walker extends Phaser.Scene {
     img.src = `assets/portraits/${who.key}_${reply.mood || 'neutral'}.png`;
     const mem = [...history];
     if (said) mem.push({ from: 'player', text: said });
+    if (gift) mem.push({ from: 'player', text: `(gave a gift: ${gift.replace('_', ' ')})` });
     mem.push({ from: who.key, text: reply.line });
     this.memory[who.key] = mem.slice(-8);
     // The memory lives in the save, so it follows the farm code to any device.
@@ -527,6 +699,7 @@ export abstract class Walker extends Phaser.Scene {
   }
 
   closeTalk() {
+    if (this.inScene) return; // a scene finishes before the box closes
     this.talking = false;
     const who = this.chatWith;
     this.chatWith = null;

@@ -3,12 +3,14 @@
 // rules of its own beyond buying seeds and moving produce into the box.
 import { G, farmId, useFarmId, saveGame, blockSaves, markStep, guideActive, setFarmPassword, unlockFarm, logIn, logOut } from './state';
 import { ITEMS, CROPS, TIRED_BELOW, GUIDE_STEP_IDS, FARMER_LOOKS, FLOWER_STALL, nameIsKind, nameIsTaken } from '../shared/rules.js';
-import { BUILDING, STORE_GOODS, FOOD, isOpen, hoursText, buyAtStore, eat, hadToday } from '../shared/town.js';
+import { BUILDING, STORE_GOODS, FOOD, TAKEAWAY, SHOP_GIFTS, isOpen, hoursText, buyAtStore, eat, hadToday, buyToCarry, eatFromBag } from '../shared/town.js';
+import { heartsOf, TASTES, LOVE_INTERESTS } from '../shared/hearts.js';
+import { soundOn, setSound, play } from './sound';
 import { NAMES } from './walker';
 import { drawToolIcon } from './world';
 
 const $ = (id: string) => document.getElementById(id)!;
-const PANELS = ['bagPanel', 'placePanel', 'shipPanel', 'seedPop', 'sleepPanel', 'summaryPanel', 'settingsPanel', 'letterPanel', 'setupPanel', 'unlockPanel', 'stallPanel', 'infoPanel', 'loginPanel'];
+const PANELS = ['bagPanel', 'placePanel', 'shipPanel', 'seedPop', 'sleepPanel', 'summaryPanel', 'settingsPanel', 'letterPanel', 'setupPanel', 'unlockPanel', 'stallPanel', 'infoPanel', 'loginPanel', 'giftPanel', 'friendsPanel'];
 
 /** The first steps guide: the card words and the hint line for each step. */
 const GUIDE_WORDS: Record<string, { label: string; hint: string }> = {
@@ -150,6 +152,8 @@ let toastTimer = 0;
 export function toast(msg: string) {
   const el = $('toast');
   el.textContent = msg;
+  // Above the talk box when it is open, so neither hides the other.
+  el.style.bottom = $('talk').classList.contains('open') ? '230px' : '';
   el.style.opacity = '1';
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => { el.style.opacity = '0'; }, 2300);
@@ -221,7 +225,14 @@ export function openBag() {
   for (const [item, n] of entries) {
     const def = ITEMS[item];
     if (!def) continue;
-    const sub = def.sell ? `Sells for ${def.sell} coins in the shipping box` : item === 'fertiliser' ? 'Spread it on tilled soil with the Seeds button' : 'Plant from the toolbar';
+    if (def.food) {
+      const f = FOOD[def.food];
+      list.appendChild(itemRow(`${def.name} × ${n}`, `Energy up ${f.energy}${f.daily ? ', once a day' : ''}. Or give it to someone.`, [{
+        label: 'Eat', soft: true, fn: () => { const r = eatFromBag(G.save, item); toast(r.msg); if (r.ok) { refreshHud(); void saveGame(); } openBag(); },
+      }]));
+      continue;
+    }
+    const sub = def.sell ? `Sells for ${def.sell} coins in the shipping box` : item === 'fertiliser' ? 'Spread it on tilled soil with the Seeds button' : def.gift ? 'A little gift for someone' : 'Plant from the toolbar';
     list.appendChild(itemRow(`${def.name} × ${n}`, sub, []));
   }
   openPanel('bagPanel');
@@ -262,9 +273,21 @@ export function openPlace(id: string) {
   list.innerHTML = '';
   const after = (r: { ok: boolean; msg: string }) => {
     toast(r.msg);
+    if (r.ok) play('coin');
     if (r.ok) { refreshHud(); void saveGame(); }
     openPlace(id);
   };
+  // Take away food, and the little gifts some shops keep.
+  if (open) {
+    for (const [item, t] of Object.entries(TAKEAWAY)) {
+      if (t.place !== id) continue;
+      list.appendChild(itemRow(`${ITEMS[item].name} to take away`, `${t.price} coins. Eat it later from your bag, or give it as a gift.`,
+        [{ label: 'Buy', soft: true, disabled: s.coins < t.price, fn: () => after(buyToCarry(G.save, item)) }]));
+    }
+    const g = SHOP_GIFTS[id];
+    if (g) list.appendChild(itemRow(ITEMS[g].name, `${ITEMS[g].buy} coins. A little something to give. You have ${s.inventory[g] ?? 0}.`,
+      [{ label: 'Buy', soft: true, disabled: s.coins < (ITEMS[g].buy ?? 0), fn: () => after(buyToCarry(G.save, g)) }]));
+  }
   if (open && id === 'store') {
     for (const crop of Object.values(CROPS)) {
       const owned = s.inventory[crop.seed] ?? 0;
@@ -291,6 +314,34 @@ export function openPlace(id: string) {
     }
   }
   openPanel('placePanel');
+}
+
+/** Pick something from the bag to give. */
+export function openGiftPicker(name: string, onPick: (item: string) => void) {
+  $('giftTitle').textContent = `A gift for ${name}`;
+  const list = $('giftList');
+  list.innerHTML = '';
+  const entries = Object.entries(G.save.inventory).filter(([k, n]) => n > 0 && ITEMS[k]);
+  if (!entries.length) list.appendChild(emptyLine('Your bag is empty. Flowers, crops, food and little things from the shops all make gifts.'));
+  for (const [item, n] of entries) {
+    list.appendChild(itemRow(`${ITEMS[item].name} × ${n}`, '', [{ label: 'Give', soft: true, fn: () => { closePanels(); onPick(item); } }]));
+  }
+  openPanel('giftPanel');
+}
+
+/** Everyone you have met, with their hearts, love interests first. */
+export function openFriends() {
+  const list = $('friendsList');
+  list.innerHTML = '';
+  const met = Object.keys(TASTES).filter((k) => (G.save.hearts?.[k] ?? 0) > 0 || G.save.chatMemory?.[k]);
+  met.sort((a, b) => (LOVE_INTERESTS.includes(b) ? 1 : 0) - (LOVE_INTERESTS.includes(a) ? 1 : 0) || heartsOf(G.save, b) - heartsOf(G.save, a));
+  if (!met.length) list.appendChild(emptyLine('Nobody yet. Tap anyone in town to say hello.'));
+  for (const k of met) {
+    const h = heartsOf(G.save, k);
+    const steady = G.save.steady === k ? ' (going steady)' : '';
+    list.appendChild(itemRow(`${NAMES[k] ?? k}${steady}`, '♥'.repeat(h) + '♡'.repeat(10 - h), []));
+  }
+  openPanel('friendsPanel');
 }
 
 export function openShip() {
@@ -372,6 +423,7 @@ export function askSleep(onYes: () => void) {
 
 /** The morning card. Resolves when the player taps the button. */
 export function showSummary(summary: { title: string; lines: string[] }): Promise<void> {
+  if (summary.lines.some((l) => /shipped/i.test(l))) play('coin');
   $('summaryTitle').textContent = summary.title;
   $('summaryLines').innerHTML = summary.lines.map((l) => `<div>${l}</div>`).join('');
   openPanel('summaryPanel');
@@ -407,6 +459,10 @@ export function initUI() {
   });
   $('letterBtn').addEventListener('click', openLetter);
   $('infoOk').addEventListener('click', closePanels);
+  $('friendsBtn').addEventListener('click', openFriends);
+  const drawSound = () => { $('soundBtn').textContent = soundOn() ? 'Sound: on' : 'Sound: off'; };
+  drawSound();
+  $('soundBtn').addEventListener('click', () => { setSound(!soundOn()); drawSound(); });
   $('toLogin').addEventListener('click', () => { $('loginMsg').textContent = ''; openPanel('loginPanel'); });
   $('toSetup').addEventListener('click', () => openPanel('setupPanel'));
   $('loginGo').addEventListener('click', async () => {

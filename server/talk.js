@@ -2,7 +2,8 @@
 // written lines when the AI is down. Code decides, AI talks: it only ever returns a line and a face.
 import { CHARACTERS, WORLD } from './characters.js';
 import { whereIs } from '../shared/schedules.js';
-import { SEASONS } from '../shared/rules.js';
+import { SEASONS, ITEMS } from '../shared/rules.js';
+import { tasteOf, isBirthday, LOVE_INTERESTS } from '../shared/hearts.js';
 
 const MAX_SAID = 200;
 const MAX_LINE = 240;
@@ -25,11 +26,32 @@ export function placeLine(who, ctx) {
   const season = Math.max(0, SEASONS.indexOf(String(ctx?.season ?? 'Spring')));
   const year = Math.max(1, Math.floor(Number(ctx?.year) || 1));
   if (!Number.isFinite(minutes)) return "You are out and about when the farmer walks up to you.";
-  const w = whereIs(who, Math.max(0, Math.min(26 * 60, minutes)), day, season, year);
+  const w = whereIs(who, Math.max(0, Math.min(26 * 60, minutes)), day, season, year, ctx?.steady === true ? who : '');
   if (!w || w.scene === 'home') return 'The farmer has caught you on your way home.';
   const place = w.scene === 'farm' ? "Hazel's farm" : w.scene === 'ranch' ? "June's ranch, along the road east of town" : 'Hollow Square, the town';
   const first = CHARACTERS[who].name.replace(/^(Mayor|Doctor|Mrs\.|Old|Captain) /, '').split(' ')[0];
   return `Where you are: ${place}. What you are doing, as others would put it: ${first} is ${w.doing}. The farmer walks up to you.`;
+}
+
+/** How well the character knows the farmer, from the hearts the game counts. Only tone. */
+export function standingLine(who, ctx) {
+  const h = Math.max(0, Math.min(10, Math.floor(Number(ctx?.hearts) || 0)));
+  if (ctx?.steady === true && LOVE_INTERESTS.includes(who)) return 'You are going steady with the farmer. You are sweet on them and it shows.';
+  if (h >= 8 && LOVE_INTERESTS.includes(who)) return 'You are sweet on the farmer, though you would never say it outright.';
+  if (h >= 6) return 'The farmer is a close friend.';
+  if (h >= 3) return 'The farmer is a friend.';
+  if (h >= 1) return 'You are getting to know the farmer and you like them.';
+  return 'You have only just met the farmer.';
+}
+
+/** A gift just given: the game decides how the character feels about it, the AI only reacts. */
+export function giftLine(who, ctx) {
+  const item = typeof ctx?.gift === 'string' ? ctx.gift : '';
+  if (!item || !ITEMS[item]) return '';
+  const taste = tasteOf(who, item);
+  const feel = { loved: 'You LOVE it. It is one of your favourite things.', liked: 'You like it.', neutral: 'It is a kind thought, nothing special to you.', disliked: 'You do not like it at all, but you try to be polite about it.' }[taste];
+  const bday = ctx?.birthday === true ? ' Today is your birthday, and they remembered.' : '';
+  return `The farmer has just given you a gift: ${ITEMS[item].name.toLowerCase()}. ${feel}${bday} React to it out loud.`;
 }
 
 /** The prompt for one exchange. The history comes from the player's browser, so it is trimmed and fenced. */
@@ -42,14 +64,16 @@ export function buildPrompt(who, said, history, ctx) {
     `You are ${c.name}, who ${c.who}`,
     `How you talk: ${c.voice}`,
     `Right now: ${clean(ctx?.time, 40) || 'morning'} on ${clean(ctx?.season, 20) || 'Spring'} day ${Number(ctx?.day) || 1}. ${placeLine(who, ctx)}`,
+    standingLine(who, ctx),
     'Rules: stay in character always. Reply with one or two short sentences, under 35 words, spoken out loud by you. No actions in asterisks, no stage directions, no emoji.',
-    'Keep it warm and suitable for young teens: no violence, romance beyond gentle shyness, swearing or anything scary. Never mention being an AI. If the farmer says something rude or odd, react the way your character would and steer back to village life.',
+    'Keep it warm and suitable for young teens (PG 13): no violence, swearing or anything scary. Romance stays sweet: shy feelings, compliments, holding hands at most in words. Never mention being an AI. If the farmer says something rude or odd, react the way your character would and steer back to village life.',
     'You cannot give items, money or promises; you only talk.',
     `Answer only with JSON: {"line": "what you say", "mood": one of ${JSON.stringify(c.moods)}}`,
   ].join('\n');
+  const gift = giftLine(who, ctx);
   const user = [
     hist ? `The conversation so far:\n${hist}` : 'The farmer has just walked up to you.',
-    said ? `The farmer says: "${clean(said, MAX_SAID)}"` : 'Greet the farmer.',
+    gift || (said ? `The farmer says: "${clean(said, MAX_SAID)}"` : 'Greet the farmer.'),
   ].join('\n\n');
   return { system, user, maxTokens: 120 };
 }

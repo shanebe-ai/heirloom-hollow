@@ -24,6 +24,12 @@ export interface Save {
   player: { x: number; y: number; scene: 'farm' | 'house' | 'town' | 'ranch' };
   bigCan?: boolean;
   meals?: { stamp: string; had: string[] };
+  hearts?: Record<string, number>;
+  talked?: Record<string, number>;
+  gifted?: Record<string, number>;
+  scenesSeen?: string[];
+  steady?: string;
+  sound?: boolean;
   chatMemory?: Record<string, { from: string; text: string }[]>;
   guide?: { seen: boolean; off: boolean; done: string[] };
   profile?: { name: string; gender: 'girl' | 'boy'; look?: string; accessory?: string };
@@ -46,6 +52,8 @@ export interface ItemDef {
   sell?: number;
   buy?: number;
   crop?: string;
+  food?: string;
+  gift?: boolean;
 }
 
 export declare const SEASONS: string[];
