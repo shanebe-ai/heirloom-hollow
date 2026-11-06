@@ -13,6 +13,8 @@ import { nameFold, nameIsTaken } from './shared/rules.js';
 
 loadEnv();
 const cfg = config();
+/** Farms played lately, counted at most once a minute. */
+let played = { at: 0, counts: null };
 const farms = new FarmStore(join(fileURLToPath(new URL('.', import.meta.url)), 'saves'));
 const creds = new CredStore(join(fileURLToPath(new URL('.', import.meta.url)), 'creds'));
 const names = new NameRegistry(join(fileURLToPath(new URL('.', import.meta.url)), 'saves'));
@@ -155,7 +157,10 @@ async function api(req, res, path) {
     return send(res, r.status, r.json);
   }
   // Which voices are switched on, and how the last call to each went. Never shows a key.
-  if (path === '/api/health') return send(res, 200, { ok: true, ai: ai.status() });
+  if (path === '/api/health') {
+    if (Date.now() - played.at > 60000) played = { at: Date.now(), counts: await farms.activity().catch(() => null) };
+    return send(res, 200, { ok: true, played: played.counts, ai: ai.status() });
+  }
   return send(res, 404, { error: 'not found' });
 }
 

@@ -131,3 +131,20 @@ test('a chosen accessory rides along, an invented one is dropped', () => {
   const odd = validateSave({ ...newSave(), profile: { name: 'Ash', gender: 'boy', accessory: 'jetpack' } });
   assert.equal(odd.profile.accessory, undefined);
 });
+
+test('activity counts farms played today and this week, and nothing else in the folder', async () => {
+  const { utimes, writeFile } = await import('node:fs/promises');
+  const dir = await mkdtemp(join(tmpdir(), 'hh-farms-'));
+  const store = new FarmStore(dir);
+  const old = '123e4567-e89b-42d3-a456-426614174001';
+  const older = '123e4567-e89b-42d3-a456-426614174002';
+  await store.store(ID, validateSave(newSave()));
+  await store.store(old, validateSave(newSave()));
+  await store.store(older, validateSave(newSave()));
+  const day = 86400;
+  const now = Date.now() / 1000;
+  await utimes(join(dir, `${old}.json`), now - 3 * day, now - 3 * day);
+  await utimes(join(dir, `${older}.json`), now - 30 * day, now - 30 * day);
+  await writeFile(join(dir, 'accounts.json'), '{}');
+  assert.deepEqual(await store.activity(), { today: 1, week: 2, total: 3 });
+});

@@ -59,7 +59,7 @@ Townsfolk talk through free AI providers, tried in order: ai&, then Groq, then G
 * Replies are checked before they are shown: short, in character, no swearing or anything unsuitable, and never "as an AI"
 * Each player gets a few lines a minute, with a daily cap for the whole server
 * Characters remember the last few things said to them, kept in the farm's save so it follows the farmer to any phone
-* `/api/health` shows which voices are switched on and how their last call went, never the keys
+* `/api/health` shows which voices are switched on and how their last call went, never the keys, and how many farms were played today, this week and in all (counts only, never names)
 
 Keys go in `.env` (copy `.env.example`). Leave them blank and everyone uses written lines.
 
@@ -82,3 +82,14 @@ Every character is drawn on a magenta background, then cleaned into true pixel a
 ## Deploying
 
 Server 1 checks GitHub every minute (`scripts/autodeploy.sh`, run from root's crontab). When main has new commits it pulls them, rebuilds and restarts the game with pm2. Its log is in /var/log/heirloom-deploy.log.
+
+## Roadmap
+
+1. **A farm.** Choose a farmer, hoe, plant, water, harvest, ship, sleep. *Done.*
+2. **Hollow Square.** The town, its shops and hours, 24 townsfolk with schedules and AI voices, June's ranch, logging in by name and password. *Done.*
+3. **Hearts.** Daily chats, gifts by taste, birthdays, 51 hand written scenes, going steady and a first kiss. *Done.*
+4. **Seasons.** Sixteen crops, weather, a coop, a barn and animals, and the Flower Festival. *Done.*
+5. **Family.** A proposal and a wedding in the square, a spouse who moves in, a bigger house with a kitchen and a nursery, and a baby. Cooking, fishing, and a festival every season.
+6. **Heirloom.** The years pass, the child grows up, and the farm passes to them as the next player, with the friendships and keepsakes that carry over.
+
+On hold after Milestone 4, waiting to see how players take to it.

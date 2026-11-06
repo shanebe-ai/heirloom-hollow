@@ -3,7 +3,7 @@
 // browser makes up and keeps, and it doubles as the farm code they can
 // type in on another device. Writes go to a temp file and are renamed
 // over the old save, so a crash mid write cannot corrupt a farm.
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CROPS, ITEMS, GUIDE_STEP_IDS, FARMER_LOOKS, WEATHERS, ANIMALS, FARM_BUILDINGS, nameIsKind, nameIsTaken, nameFold } from '../shared/rules.js';
 import { TASTES, LOVE_INTERESTS } from '../shared/hearts.js';
@@ -184,6 +184,20 @@ export class FarmStore {
     } catch {
       return null;
     }
+  }
+
+  /** How many farms were played today and this week, and in all: counts only, never names. */
+  async activity(now = Date.now()) {
+    await this.ready;
+    const out = { today: 0, week: 0, total: 0 };
+    for (const f of await readdir(this.dir)) {
+      if (!f.endsWith('.json') || !validFarmId(f.slice(0, -5))) continue;
+      const age = now - (await stat(join(this.dir, f))).mtimeMs;
+      out.total++;
+      if (age < 86400000) out.today++;
+      if (age < 7 * 86400000) out.week++;
+    }
+    return out;
   }
 
   async store(id, save) {
