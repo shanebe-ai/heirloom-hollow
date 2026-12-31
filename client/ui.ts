@@ -565,20 +565,22 @@ export function initUI() {
     document.dispatchEvent(new CustomEvent('hh-chat', { detail: 'marigold' }));
   });
   $('setupGo').addEventListener('click', async () => {
+    const say = (msg: string) => { $('setupMsg').textContent = msg; };
+    say('');
     const name = ($('setupName') as HTMLInputElement).value.trim();
-    if (!name) { toast('Your farmer needs a name.'); return; }
-    if (!nameIsKind(name) || nameIsTaken(name)) { toast('That name will not do here. Pick another one.'); return; }
+    if (!name) { say('Your farmer needs a name.'); return; }
+    if (!nameIsKind(name) || nameIsTaken(name)) { say('That name will not do here. Pick another one.'); return; }
     try {
       const r = await fetch(`/api/name/${encodeURIComponent(name)}`);
-      if (r.ok && (await r.json()).taken) { toast('Another farmer already goes by that name. Pick another one.'); return; }
+      if (r.ok && (await r.json()).taken) { say('Another farmer already goes by that name. If that farmer is you, use the log in button at the top of this panel.'); return; }
     } catch { /* the server keeps the final word when the farm is saved */ }
     const pw = ($('setupPw') as HTMLInputElement).value;
     const pw2 = ($('setupPw2') as HTMLInputElement).value;
-    if (pw.length < 4) { toast('The password needs at least 4 characters.'); return; }
-    if (pw !== pw2) { toast('The passwords do not match. Type them again.'); return; }
+    if (pw.length < 4) { say('The password needs at least 4 characters.'); return; }
+    if (pw !== pw2) { say('The passwords do not match. Type them again.'); return; }
     G.save.profile = { name, gender: setupLook.gender, look: setupLook.key, accessory: setupAcc };
     const kept = await setFarmPassword(pw);
-    if (!kept) toast('The password could not be kept just now. Your farm code still opens the farm.');
+    if (!kept) say('The password could not be kept just now. Your farm code still opens the farm.');
     await saveGame();
     location.reload(); // come back in as the farmer just chosen, letter waiting
   });
