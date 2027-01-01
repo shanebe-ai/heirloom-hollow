@@ -57,11 +57,13 @@ export class House extends Phaser.Scene {
     cam.startFollow(this.player, true, 0.15, 0.15);
     cam.setRoundPixels(true);
     this.fitZoom();
-    this.scale.on('resize', () => this.fitZoom());
+    const onResize = () => this.fitZoom();
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
 
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT', false) as Record<string, Phaser.Input.Keyboard.Key>;
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,ENTER,E', false) as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.on('pointerdown', (p2: Phaser.Input.Pointer) => {
-      if (this.busy || anyPanelOpen()) return;
+      if (this.busy || anyPanelOpen() || G.locked) return;
       const x = Math.floor(p2.worldX / T), y = Math.floor(p2.worldY / T);
       if (inRect(x, y, INTERIOR.bed)) {
         this.pendingBed = true;
@@ -72,6 +74,7 @@ export class House extends Phaser.Scene {
       this.walkTo(x, y, false);
     });
 
+    document.getElementById('clock')!.textContent = clockLabel();
     refreshHud();
     if (G.pendingSummary) {
       const summary = G.pendingSummary;
@@ -156,21 +159,27 @@ export class House extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     const dt = delta / 1000;
-    // The clock runs indoors too.
-    G.save.minutes += delta * GAME_MIN_PER_MS;
     const el = document.getElementById('clock')!;
     const text = clockLabel();
     if (el.textContent !== text) el.textContent = text;
+    if (this.busy || anyPanelOpen() || G.locked) return;
+    // The clock runs indoors while playing, and pauses when a panel is open.
+    G.save.minutes += delta * GAME_MIN_PER_MS;
     if (G.save.minutes >= DAY_END) { this.passOut(); return; }
-    if (this.busy || anyPanelOpen()) return;
 
     const k = this.keys;
+    if (Phaser.Input.Keyboard.JustDown(k.SPACE) || Phaser.Input.Keyboard.JustDown(k.ENTER) || Phaser.Input.Keyboard.JustDown(k.E)) {
+      const me = this.tileOf(this.player);
+      const adj = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inRect(me.x + dx, me.y + dy, INTERIOR.bed));
+      if (adj) { this.arrivedBed(); return; }
+    }
     const kd: [number, number] | null = (k.LEFT.isDown || k.A.isDown) ? [-1, 0] : (k.RIGHT.isDown || k.D.isDown) ? [1, 0]
       : (k.UP.isDown || k.W.isDown) ? [0, -1] : (k.DOWN.isDown || k.S.isDown) ? [0, 1] : null;
     if (kd && !this.playerPath.length) {
       const t = this.tileOf(this.player);
       const d: Dir = kd[0] < 0 ? 'left' : kd[0] > 0 ? 'right' : kd[1] < 0 ? 'up' : 'down';
       this.playerDir = d;
+      this.pendingBed = false;
       if (this.free(t.x + kd[0], t.y + kd[1])) this.playerPath = [{ x: t.x + kd[0], y: t.y + kd[1] }];
       else this.stand(this.player, d);
     }
@@ -205,8 +214,18 @@ export class House extends Phaser.Scene {
   wakeByBed() {
     const p = G.save.player;
     this.player.setPosition(p.x * T + 16, p.y * T + 28);
+    this.playerDir = 'up';
     this.stand(this.player, 'up');
+    this.player.setDepth(this.player.y);
+    if (this.playerPack) {
+      this.playerPack.setPosition(this.player.x, this.player.y);
+      this.playerPack.setDepth(this.player.depth + 1);
+      this.playerPack.stop();
+      this.playerPack.setFrame(DIRS.indexOf('up') * 4 + 1);
+    }
     this.lastTile = { x: p.x, y: p.y };
+    document.getElementById('clock')!.textContent = clockLabel();
+    refreshHud();
   }
 
   doSleep() {

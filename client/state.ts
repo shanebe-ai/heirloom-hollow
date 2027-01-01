@@ -2,7 +2,7 @@
 // It loads from the server under the player's farm code, saves itself back
 // every couple of minutes and whenever the player sleeps, and knows how a
 // night passes. Game code decides everything here; the AI never touches it.
-import { Save, Tile, newSave, advanceNight, passOutPenalty, DAY_START, MAX_ENERGY, SEASONS, ITEMS, GUIDE_STEP_IDS, FARMER_LOOKS } from '../shared/rules.js';
+import { Save, Tile, newSave, advanceNight, passOutPenalty, rollWeather, DAY_START, MAX_ENERGY, SEASONS, ITEMS, GUIDE_STEP_IDS, FARMER_LOOKS } from '../shared/rules.js';
 
 /** A day lasts 12 real minutes: 6am to 2am is 20 game hours. */
 export const GAME_MIN_PER_MS = (20 * 60) / (12 * 60 * 1000);
@@ -133,14 +133,14 @@ export async function loadGame(): Promise<void> {
       if (old) G.save.chatMemory = JSON.parse(old);
     } catch { /* nothing to carry over */ }
   }
+  if (!G.save.weather) G.save.weather = rollWeather(G.save);
   if (!G.locked) ensureGuide();
   G.loaded = true;
 }
 
 /** Give this farm a password. The server hands this device its token in
  *  return, so the farmer who sets it is never locked out of their own farm.
- *  False only when the server could not be reached; a password that is
- *  already set counts as done. */
+ *  False when the server could not be reached or another device already owns it. */
 export async function setFarmPassword(password: string): Promise<boolean> {
   try {
     const res = await fetch(`api/farm/${farmId()}/password`, {
@@ -153,7 +153,7 @@ export async function setFarmPassword(password: string): Promise<boolean> {
       if (data.token) storeToken(data.token);
       return true;
     }
-    return res.status === 409;
+    return res.status === 409 && !!deviceToken();
   } catch { return false; }
 }
 
@@ -214,7 +214,7 @@ function inferDone(s: Save): string[] {
   const tilled = tiles.filter((t) => t.tilled).length;
   const done = new Set<string>();
   if ((s.inventory['seed_turnip'] ?? 0) > 10
-    || ['seed_strawberry', 'seed_potato', 'seed_tulip'].some((k) => (s.inventory[k] ?? 0) > 0)) done.add('buy');
+    || Object.keys(s.inventory).some((k) => k.startsWith('seed_') && k !== 'seed_turnip' && s.inventory[k] > 0)) done.add('buy');
   if (anyCrop || tilled > 5) done.add('hoe');
   if (anyCrop) done.add('plant');
   if (tiles.some((t) => t.watered) || s.can < 20) done.add('water');

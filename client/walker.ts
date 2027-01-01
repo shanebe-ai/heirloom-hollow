@@ -5,8 +5,8 @@
 import Phaser from 'phaser';
 import { T } from './world';
 import { G, saveGame, sleepNight, farmerKey, farmerPack, GAME_MIN_PER_MS, clockLabel } from './state';
-import { anyPanelOpen, closePanels, fade, openStall, toast, openGiftPicker } from './ui';
-import { heartsOf, talkedTo, giveGift, canGift, isBirthday, LOVE_INTERESTS } from '../shared/hearts.js';
+import { anyPanelOpen, closePanels, fade, openStall, toast, openGiftPicker, selectTool } from './ui';
+import { heartsOf, talkedTo, giveGift, canGift, isBirthday, dayIndex, LOVE_INTERESTS } from '../shared/hearts.js';
 import { sceneFor, type Scene, type SceneLine } from '../shared/scenes.js';
 import { play } from './sound';
 import { SEASONS, DAY_END, TIRED_BELOW } from '../shared/rules.js';
@@ -74,6 +74,7 @@ export abstract class Walker extends Phaser.Scene {
   tint!: Phaser.GameObjects.Rectangle;
   sky!: Phaser.GameObjects.Graphics;
   motes: { x: number; y: number; v: number; d: number }[] = [];
+  flashUntil = 0;
   marker!: Phaser.GameObjects.Graphics;
   talking = false;
   talkTarget: Person | 'bramble' | null = null;
@@ -89,6 +90,11 @@ export abstract class Walker extends Phaser.Scene {
   /** Called every frame once the farmer has moved to a new tile. Return true if the scene changed. */
   abstract onTile(here: Pt): boolean;
 
+  /** Clears any pending walk/interact target so a new tap never leaves an old one behind. */
+  clearTargets() { this.talkTarget = null; }
+  /** Keyboard interact (Space/Enter/E) aimed at the tile in front of the farmer. */
+  interactAhead(_x: number, _y: number): boolean { return false; }
+
   canvasTex(key: string, make: () => HTMLCanvasElement) {
     if (!this.textures.exists(key)) this.textures.addCanvas(key, make());
   }
@@ -98,11 +104,14 @@ export abstract class Walker extends Phaser.Scene {
     (window as unknown as { hhG: typeof G }).hhG = G; // handy for testing in the browser
     this.people = [];
     this.playerPath = [];
-    this.talkTarget = null;
+    this.clearTargets();
     this.talking = false;
+    this.inScene = false;
+    this.heartScene = null;
     this.chatWith = null;
     this.waiting = false;
     this.busy = false;
+    this.flashUntil = 0;
     this.lastTile = { x: -1, y: -1 };
     this.lastSync = -1e9;
     document.body.classList.remove('indoors');
@@ -127,16 +136,24 @@ export abstract class Walker extends Phaser.Scene {
     cam.startFollow(this.player, true, 0.15, 0.15);
     cam.setRoundPixels(true);
     this.fitZoom();
-    this.scale.on('resize', () => this.fitZoom());
-    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT', false) as Record<string, Phaser.Input.Keyboard.Key>;
+    const onResize = () => this.fitZoom();
+    this.scale.on('resize', onResize);
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,ENTER,E,ONE,TWO,THREE,FOUR', false) as Record<string, Phaser.Input.Keyboard.Key>;
     this.syncPeople(true);
+    this.tickClock(0);
     // Another panel's chat button (Marigold's stall) asks for a conversation by name.
     const onChat = (e: Event) => {
       const person = this.people.find((p) => p.key === (e as CustomEvent).detail);
       if (person) this.openTalk(person);
     };
+    const onCloseTalk = () => { if (this.talking && !this.inScene) this.closeTalk(); };
     document.addEventListener('hh-chat', onChat);
-    this.events.once('shutdown', () => document.removeEventListener('hh-chat', onChat));
+    document.addEventListener('hh-close-talk', onCloseTalk);
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
+      document.removeEventListener('hh-chat', onChat);
+      document.removeEventListener('hh-close-talk', onCloseTalk);
+    });
     active = this;
     if (!domWired) {
       domWired = true;
@@ -223,9 +240,9 @@ export abstract class Walker extends Phaser.Scene {
   arrived() {
     if (this.talkTarget) {
       const t = this.talkTarget;
-      // Marigold sells first and chats second: her stall opens on approach,
-      // and the chat button inside it finds its way back to a conversation.
-      if (t !== 'bramble' && t.key === 'marigold') { this.talkTarget = null; openStall(); return; }
+      // Marigold sells first and chats second when she is at her stall on the farm,
+      // not when she is in Hollow Square for the Flower Festival.
+      if (t !== 'bramble' && t.key === 'marigold' && this.where === 'farm') { this.talkTarget = null; openStall(); return; }
       this.openTalk(t);
       return;
     }
@@ -272,18 +289,32 @@ export abstract class Walker extends Phaser.Scene {
   /** One frame of the farmer, the clock and the townsfolk. Returns false when the scene is busy or paused. */
   tick(time: number, delta: number): boolean {
     const dt = delta / 1000;
-    this.tickClock(delta);
     if (this.busy) return false;
-    if (this.talking || document.activeElement?.id === 'said' || anyPanelOpen()) {
+    if (this.talking || document.activeElement?.id === 'said' || anyPanelOpen() || G.locked) {
       this.depthSort(); this.syncPack(false); this.updateLabels(time); return false;
     }
+    this.tickClock(delta);
+    if (this.busy) return false;
     const k = this.keys;
+    if (Phaser.Input.Keyboard.JustDown(k.ONE)) selectTool('hoe');
+    else if (Phaser.Input.Keyboard.JustDown(k.TWO)) selectTool('can');
+    else if (Phaser.Input.Keyboard.JustDown(k.THREE)) selectTool('seeds');
+    else if (Phaser.Input.Keyboard.JustDown(k.FOUR)) selectTool('hand');
+    if (Phaser.Input.Keyboard.JustDown(k.SPACE) || Phaser.Input.Keyboard.JustDown(k.ENTER) || Phaser.Input.Keyboard.JustDown(k.E)) {
+      const me = this.tileOf(this.player);
+      const off: Record<Dir, Pt> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 } };
+      const ax = me.x + off[this.playerDir].x, ay = me.y + off[this.playerDir].y;
+      const ahead = this.people.find((p) => { const t = this.tileOf(p.sprite); return t.x === ax && t.y === ay; });
+      if (ahead) { this.clearTargets(); this.talkTarget = ahead; this.arrived(); return false; }
+      if (this.interactAhead(ax, ay)) return false;
+    }
     const kd: [number, number] | null = (k.LEFT.isDown || k.A.isDown) ? [-1, 0] : (k.RIGHT.isDown || k.D.isDown) ? [1, 0]
       : (k.UP.isDown || k.W.isDown) ? [0, -1] : (k.DOWN.isDown || k.S.isDown) ? [0, 1] : null;
     if (kd && !this.playerPath.length) {
       const t = this.tileOf(this.player);
       const d: Dir = kd[0] < 0 ? 'left' : kd[0] > 0 ? 'right' : kd[1] < 0 ? 'up' : 'down';
       this.playerDir = d;
+      this.clearTargets();
       if (this.free(t.x + kd[0], t.y + kd[1])) { this.playerPath = [{ x: t.x + kd[0], y: t.y + kd[1] }]; this.marker.clear(); }
       else this.stand(this.player, d);
     }
@@ -338,9 +369,9 @@ export abstract class Walker extends Phaser.Scene {
     const wet = w === 'rain' || w === 'storm';
     const [tc, ta] = w === 'storm' ? [0x3a4456, 0.3] : w === 'rain' ? [0x4a5466, 0.2] : w === 'snow' ? [0xdde6ff, 0.14]
       : w === 'cloudy' ? [0x8a90a0, 0.1] : s.season === 1 ? [0xffe08a, 0.06] : s.season === 2 ? [0xd9822b, 0.08] : s.season === 3 ? [0xc8d8ff, 0.1] : [0xffffff, 0];
-    let alpha = ta;
-    if (w === 'storm' && Math.random() < 0.003) { this.tint.setFillStyle(0xffffff, 0.5); this.time.delayedCall(90, () => this.tint?.setFillStyle(tc, ta)); return; }
-    this.tint.setFillStyle(tc, alpha);
+    if (w === 'storm' && this.time.now >= this.flashUntil && Math.random() < 0.003) this.flashUntil = this.time.now + 90;
+    if (w === 'storm' && this.time.now < this.flashUntil) this.tint.setFillStyle(0xffffff, 0.5);
+    else this.tint.setFillStyle(tc, ta);
     const g = this.sky;
     g.clear();
     const kind = wet ? 'rain' : w === 'snow' ? 'snow' : s.season === 0 ? 'petal' : s.season === 2 ? 'leaf' : s.season === 1 && dark > 0.2 ? 'firefly' : '';
@@ -366,7 +397,7 @@ export abstract class Walker extends Phaser.Scene {
   passOut() {
     if (this.busy) return;
     this.busy = true;
-    if (this.talking) this.closeTalk();
+    if (this.talking) this.closeTalk(true);
     closePanels();
     this.playerPath = [];
     fade(true);
@@ -381,7 +412,7 @@ export abstract class Walker extends Phaser.Scene {
   goTo(scene: 'farm' | 'town' | 'ranch' | 'house', at: Pt) {
     if (this.busy) return;
     this.busy = true;
-    if (this.talking) this.closeTalk();
+    if (this.talking) this.closeTalk(true);
     this.playerPath = [];
     fade(true);
     window.setTimeout(() => {
@@ -494,6 +525,7 @@ export abstract class Walker extends Phaser.Scene {
 
   /** A tap on a person: show their name, walk over, and talk. */
   tapPerson(p: Person) {
+    this.clearTargets();
     p.shownUntil = this.time.now + 3000;
     this.talkTarget = p;
     const t = this.tileOf(p.sprite);
@@ -538,11 +570,11 @@ export abstract class Walker extends Phaser.Scene {
       const back: Dir = who.dir === 'left' ? 'right' : who.dir === 'right' ? 'left' : who.dir === 'up' ? 'down' : 'up';
       this.playerDir = back;
       this.stand(this.player, back);
+      // The first chat each day counts for a little, including days a heart scene plays.
+      if (talkedTo(G.save, who.key) > 0) this.heartUp(who);
       const scene = sceneFor(G.save, who.key, who.at);
       box.classList.add('open');
       if (scene) { this.startScene(who, scene); return; }
-      // The first chat each day counts for a little.
-      if (talkedTo(G.save, who.key) > 0) this.heartUp(who);
       void this.ask(who, '');
     }
     box.classList.add('open');
@@ -580,7 +612,7 @@ export abstract class Walker extends Phaser.Scene {
   // ---- Heart scenes ----
 
   inScene = false;
-  private heartScene: { who: Person; lines: SceneLine[]; i: number; base: Scene; choosing: boolean } | null = null;
+  private heartScene: { who: Person; lines: SceneLine[]; i: number; base: Scene; choosing: boolean; declined?: boolean } | null = null;
 
   startScene(who: Person, scene: Scene) {
     this.inScene = true;
@@ -618,11 +650,15 @@ export abstract class Walker extends Phaser.Scene {
     const sc = this.heartScene;
     if (!sc || !sc.base.steady) return;
     sc.choosing = true;
+    sc.declined = !yes;
     sc.lines = (yes ? sc.base.yes : sc.base.no) ?? [];
     sc.i = 0;
     if (yes) {
       G.save.steady = sc.who.key;
+      if (G.save.steadyDeclined) delete G.save.steadyDeclined[sc.who.key];
       this.drawHearts(sc.who.key);
+    } else {
+      G.save.steadyDeclined = { ...(G.save.steadyDeclined ?? {}), [sc.who.key]: dayIndex(G.save) };
     }
     if (!sc.lines.length) { this.endScene(); return; }
     this.showSceneLine();
@@ -641,7 +677,8 @@ export abstract class Walker extends Phaser.Scene {
 
   private endScene() {
     const sc = this.heartScene!;
-    G.save.scenesSeen = [...new Set([...(G.save.scenesSeen ?? []), sc.base.id])];
+    // Saying "Not now" leaves the steady scene available again after a week.
+    if (!sc.declined) G.save.scenesSeen = [...new Set([...(G.save.scenesSeen ?? []), sc.base.id])];
     this.inScene = false;
     this.heartScene = null;
     document.getElementById('sceneBar')!.classList.add('hidden');
@@ -737,8 +774,14 @@ export abstract class Walker extends Phaser.Scene {
     void saveGame();
   }
 
-  closeTalk() {
-    if (this.inScene) return; // a scene finishes before the box closes
+  closeTalk(force = false) {
+    if (this.inScene && !force) return; // a scene finishes before the box closes unless passing out
+    if (this.inScene) {
+      this.inScene = false;
+      this.heartScene = null;
+      document.getElementById('sceneBar')!.classList.add('hidden');
+      document.getElementById('say')!.classList.remove('hidden');
+    }
     this.talking = false;
     const who = this.chatWith;
     this.chatWith = null;

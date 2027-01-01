@@ -2,17 +2,16 @@
 // It reads and writes the one game state in state.ts and never runs game
 // rules of its own beyond buying seeds and moving produce into the box.
 import { G, farmId, useFarmId, saveGame, blockSaves, markStep, guideActive, setFarmPassword, unlockFarm, logIn, logOut } from './state';
-import { ITEMS, CROPS, TIRED_BELOW, GUIDE_STEP_IDS, FARMER_LOOKS, FLOWER_STALL, nameIsKind, nameIsTaken } from '../shared/rules.js';
-import { BUILDING, STORE_GOODS, FOOD, TAKEAWAY, SHOP_GIFTS, isOpen, hoursText, buyAtStore, eat, hadToday, buyToCarry, eatFromBag } from '../shared/town.js';
-import { heartsOf, TASTES, LOVE_INTERESTS } from '../shared/hearts.js';
-import { ANIMALS, FARM_BUILDINGS, buyAnimal, buyBuilding, feedAnimal, petAnimal } from '../shared/rules.js';
+import { ITEMS, CROPS, SEASONS, DAYS_PER_SEASON, TIRED_BELOW, GUIDE_STEP_IDS, FARMER_LOOKS, FLOWER_STALL, nameIsKind, nameIsTaken, ANIMALS, FARM_BUILDINGS, buyAnimal, buyBuilding, feedAnimal, petAnimal } from '../shared/rules.js';
+import { BUILDING, STORE_GOODS, FOOD, TAKEAWAY, SHOP_GIFTS, isOpen, hoursText, buyAtStore, buyHay, buyFlower, eat, hadToday, buyToCarry, eatFromBag } from '../shared/town.js';
+import { heartsOf, dayIndex, birthdayText, TASTES, LOVE_INTERESTS } from '../shared/hearts.js';
 import { festivalOn, enterContest, askToDance, FLOWER_POINTS, FESTIVAL, isFestivalDay } from '../shared/festival.js';
-
-/** Names June suggests for new arrivals. */
-const ANIMAL_NAMES = ['Dot', 'Pickle', 'Clover', 'Nutmeg', 'Peaches', 'Bluebell', 'Hazel', 'Pudding', 'Maple', 'Biscuit'];
 import { soundOn, setSound, play } from './sound';
 import { NAMES } from './walker';
 import { drawToolIcon } from './world';
+
+/** Names June suggests for new arrivals. */
+const ANIMAL_NAMES = ['Dot', 'Pickle', 'Clover', 'Nutmeg', 'Peaches', 'Bluebell', 'Hazel', 'Pudding', 'Maple', 'Biscuit'];
 
 const $ = (id: string) => document.getElementById(id)!;
 const PANELS = ['bagPanel', 'placePanel', 'shipPanel', 'seedPop', 'sleepPanel', 'summaryPanel', 'settingsPanel', 'letterPanel', 'setupPanel', 'unlockPanel', 'stallPanel', 'infoPanel', 'loginPanel', 'giftPanel', 'friendsPanel', 'animalPanel', 'festivalPanel'];
@@ -104,7 +103,7 @@ export function postLoadPanels() {
 }
 
 /** Marigold's flower stall: bought flowers are for giving, and every
- * purchase answers out loud like the seed sack does. */
+ * purchase runs through the shared stall rule. */
 export function openStall() {
   $('stallCoins').textContent = `You have ${G.save.coins} coins.`;
   const list = $('stallList');
@@ -114,17 +113,24 @@ export function openStall() {
     const owned = G.save.inventory[item] ?? 0;
     const row = document.createElement('div');
     row.className = 'row';
-    row.innerHTML = `<span>${def.name}${owned ? ` <span class="own">(${owned} in your bag)</span>` : ''}</span>`;
+    const label = document.createElement('span');
+    label.className = 'grow';
+    label.textContent = def.name;
+    if (owned) {
+      const own = document.createElement('span');
+      own.className = 'own';
+      own.textContent = ` (${owned} in your bag)`;
+      label.appendChild(own);
+    }
+    row.appendChild(label);
     const btn = document.createElement('button');
+    btn.className = 'pbtn soft';
     btn.textContent = `Buy ${price}`;
     btn.disabled = G.save.coins < price;
     btn.addEventListener('click', () => {
-      if (G.save.coins < price) return;
-      G.save.coins -= price;
-      G.save.inventory[item] = (G.save.inventory[item] ?? 0) + 1;
-      toast(`Bought a ${def.name.toLowerCase()} for ${price} coins. You have ${G.save.coins} coins.`);
-      void saveGame();
-      refreshHud();
+      const r = buyFlower(G.save, item);
+      toast(r.msg);
+      if (r.ok) { play('coin'); void saveGame(); refreshHud(); }
       openStall();
     });
     row.appendChild(btn);
@@ -189,7 +195,7 @@ function ownedSeeds(): string[] {
   return Object.keys(G.save.inventory).filter((k) => (k.startsWith('seed_') || k === 'fertiliser') && G.save.inventory[k] > 0);
 }
 
-function selectTool(tool: typeof G.selectedTool) {
+export function selectTool(tool: typeof G.selectedTool) {
   if (tool === 'seeds') {
     if (G.selectedTool === 'seeds') { openSeedPop(); return; }
     if (!ownedSeeds().length) toast('No seeds in the bag. The General Store in town sells them.');
@@ -204,7 +210,13 @@ function itemRow(name: string, sub: string, buttons: { label: string; soft?: boo
   row.className = 'row';
   const grow = document.createElement('div');
   grow.className = 'grow';
-  grow.innerHTML = `${name}<div class="sub">${sub}</div>`;
+  grow.appendChild(document.createTextNode(name));
+  if (sub) {
+    const subEl = document.createElement('div');
+    subEl.className = 'sub';
+    subEl.textContent = sub;
+    grow.appendChild(subEl);
+  }
   row.appendChild(grow);
   for (const b of buttons) {
     const btn = document.createElement('button');
@@ -299,13 +311,8 @@ export function openPlace(id: string) {
       list.appendChild(itemRow(`A ${a.young}`, `${a.price} coins. Grows into a ${kind} in ${a.grows} days. Needs a ${a.home} (you have ${n} of ${a.room}).`,
         [{ label: 'Buy', soft: true, disabled: s.coins < a.price || !s.buildings?.[a.home] || n >= a.room, fn: () => after(buyAnimal(G.save, kind, ANIMAL_NAMES[(n + (kind === 'cow' ? 5 : 0)) % ANIMAL_NAMES.length])) }]));
     }
-    list.appendChild(itemRow('Hay', `${ITEMS.hay.buy} coins a bale. Feeds one animal for a day. You have ${s.inventory.hay ?? 0}.`,
-      [{ label: 'Buy', soft: true, disabled: s.coins < (ITEMS.hay.buy ?? 0), fn: () => {
-        const price = ITEMS.hay.buy ?? 50;
-        if (G.save.coins < price) return;
-        G.save.coins -= price; G.save.inventory.hay = (G.save.inventory.hay ?? 0) + 1;
-        after({ ok: true, msg: `A bale of hay. You have ${G.save.coins} coins.` });
-      } }]));
+    list.appendChild(itemRow('Hay', `${ITEMS.hay.buy} coins a bale. Feeds one animal for a day (free grazing in Summer). You have ${s.inventory.hay ?? 0}.`,
+      [{ label: 'Buy', soft: true, disabled: s.coins < (ITEMS.hay.buy ?? 0), fn: () => after(buyHay(G.save)) }]));
   }
   // Take away food, and the little gifts some shops keep.
   if (open) {
@@ -319,10 +326,16 @@ export function openPlace(id: string) {
       [{ label: 'Buy', soft: true, disabled: s.coins < (ITEMS[g].buy ?? 0), fn: () => after(buyToCarry(G.save, g)) }]));
   }
   if (open && id === 'store') {
+    const nightsLeft = DAYS_PER_SEASON - s.day;
+    const nextSeason = (s.season + 1) % SEASONS.length;
     for (const crop of Object.values(CROPS).filter((c) => c.seasons.includes(s.season))) {
       const owned = s.inventory[crop.seed] ?? 0;
+      const multi = crop.seasons.length > 1 ? ` Grows in ${crop.seasons.map((x) => SEASONS[x]).join(' & ')}.` : '';
+      const late = !crop.seasons.includes(nextSeason) && crop.days > nightsLeft
+        ? (crop.days === nightsLeft + 1 ? ' Needs fertiliser to finish this season.' : ' Too late to ripen this season.')
+        : '';
       list.appendChild(itemRow(`${crop.name} seeds`,
-        `${crop.seedCost} coins. Ripe in ${crop.days} watered nights${crop.regrow ? `, then again every ${crop.regrow}` : ''}. You have ${owned}.`,
+        `${crop.seedCost} coins. Ripe in ${crop.days} watered nights${crop.regrow ? `, then again every ${crop.regrow}` : ''}.${multi}${late} You have ${owned}.`,
         [{ label: 'Buy', soft: true, disabled: s.coins < crop.seedCost, fn: () => {
           const r = buyAtStore(G.save, crop.seed);
           if (r.ok) { markStep('buy'); if (!ownedSeeds().includes(G.selectedSeed)) G.selectedSeed = crop.seed; }
@@ -346,12 +359,12 @@ export function openPlace(id: string) {
   openPanel('placePanel');
 }
 
-/** Pick something from the bag to give. */
+/** Pick something from the bag to give. Trophies and animal feed stay safe in the bag. */
 export function openGiftPicker(name: string, onPick: (item: string) => void) {
   $('giftTitle').textContent = `A gift for ${name}`;
   const list = $('giftList');
   list.innerHTML = '';
-  const entries = Object.entries(G.save.inventory).filter(([k, n]) => n > 0 && ITEMS[k]);
+  const entries = Object.entries(G.save.inventory).filter(([k, n]) => n > 0 && ITEMS[k] && k !== 'blue_ribbon' && k !== 'hay');
   if (!entries.length) list.appendChild(emptyLine('Your bag is empty. Flowers, crops, food and little things from the shops all make gifts.'));
   for (const [item, n] of entries) {
     list.appendChild(itemRow(`${ITEMS[item].name} × ${n}`, '', [{ label: 'Give', soft: true, fn: () => { closePanels(); onPick(item); } }]));
@@ -359,7 +372,7 @@ export function openGiftPicker(name: string, onPick: (item: string) => void) {
   openPanel('giftPanel');
 }
 
-/** Everyone you have met, with their hearts, love interests first. */
+/** Everyone you have met, with their hearts and birthdays, love interests first. */
 export function openFriends() {
   const list = $('friendsList');
   list.innerHTML = '';
@@ -369,7 +382,8 @@ export function openFriends() {
   for (const k of met) {
     const h = heartsOf(G.save, k);
     const steady = G.save.steady === k ? ' (going steady)' : '';
-    list.appendChild(itemRow(`${NAMES[k] ?? k}${steady}`, '♥'.repeat(h) + '♡'.repeat(10 - h), []));
+    const bday = birthdayText(k);
+    list.appendChild(itemRow(`${NAMES[k] ?? k}${steady}`, `${'♥'.repeat(h)}${'♡'.repeat(10 - h)}${bday ? `  ·  Birthday: ${bday}` : ''}`, []));
   }
   openPanel('friendsPanel');
 }
@@ -380,12 +394,23 @@ export function openAnimal(id: string) {
   if (!a) return;
   const def = ANIMALS[a.kind];
   const grown = a.age >= def.grows;
+  const today = dayIndex(G.save);
+  const summer = G.save.season === 1;
+  const fedToday = summer || a.fed === today;
+  const pettedToday = a.petted === today;
   $('animalTitle').textContent = `${a.name} the ${grown ? a.kind : def.young}`;
   const mood = a.happy >= 80 ? 'Over the moon.' : a.happy >= 50 ? 'Content.' : a.happy >= 30 ? 'A bit grumpy.' : 'Unhappy. Feed and pet them every day.';
-  $('animalText').textContent = `${mood} ${grown ? `Gives ${def.gives === 'egg' ? 'an egg' : 'milk'} each morning when fed and happy.` : `Grown in ${def.grows - a.age} more days.`} Hay: ${G.save.inventory.hay ?? 0}.`;
-  const act = (fn: () => { ok: boolean; msg: string }) => () => { const r = fn(); toast(r.msg); if (r.ok) { play(r.msg.includes('hay') ? 'plant' : 'heart'); void saveGame(); } openAnimal(id); };
-  $('animalFeed').onclick = act(() => feedAnimal(G.save, id));
-  $('animalPet').onclick = act(() => petAnimal(G.save, id));
+  const feedNote = summer ? 'Grazing on summer grass today.' : fedToday ? 'Fed today.' : `Hay: ${G.save.inventory.hay ?? 0}.`;
+  $('animalText').textContent = `${mood} ${grown ? `Gives ${def.gives === 'egg' ? 'an egg' : 'milk'} each morning when fed and happy.` : `Grown in ${def.grows - a.age} more days.`} ${feedNote}`;
+  const act = (fn: () => { ok: boolean; msg: string }) => () => { const r = fn(); toast(r.msg); if (r.ok) { play(r.msg.includes('hay') ? 'plant' : 'heart'); refreshHud(); void saveGame(); } openAnimal(id); };
+  const feedBtn = $('animalFeed') as HTMLButtonElement;
+  const petBtn = $('animalPet') as HTMLButtonElement;
+  feedBtn.textContent = summer ? 'Grazing' : fedToday ? 'Fed today' : 'Feed hay';
+  feedBtn.disabled = fedToday || (G.save.inventory.hay ?? 0) <= 0;
+  petBtn.textContent = pettedToday ? 'Petted today' : 'Pet';
+  petBtn.disabled = pettedToday;
+  feedBtn.onclick = act(() => feedAnimal(G.save, id));
+  petBtn.onclick = act(() => petAnimal(G.save, id));
   openPanel('animalPanel');
 }
 
@@ -394,27 +419,66 @@ export function openFestival() {
   const s = G.save;
   const list = $('festivalList');
   list.innerHTML = '';
+  const contestDone = (s.festivalsDone ?? []).includes(`${s.year}-contest`);
+  const danceDone = (s.festivalsDone ?? []).includes(`${s.year}-dance`);
   $('festivalNote').textContent = festivalOn(s)
     ? 'Enter three flowers from your bag. Rarer flowers and more kinds score higher. The Mayor judges at once, being impatient.'
     : isFestivalDay(s) ? 'The festival runs 10am to 4pm.' : 'The Flower Festival is on Spring 14, 10am to 4pm, right here.';
   if (festivalOn(s)) {
-    const flowers = Object.keys(FLOWER_POINTS).filter((f) => (s.inventory[f] ?? 0) > 0);
-    const picked: string[] = [];
-    const draw = () => { $('festivalPicked').textContent = picked.length ? `Your bouquet: ${picked.map((p) => ITEMS[p].name).join(', ')}` : 'Your bouquet: empty'; };
-    for (const f of flowers) {
-      list.appendChild(itemRow(ITEMS[f].name, `You have ${s.inventory[f]}. Worth ${FLOWER_POINTS[f]}.`, [{ label: 'Add', soft: true, fn: () => {
-        if (picked.length >= 3 || picked.filter((p) => p === f).length >= (s.inventory[f] ?? 0)) return;
-        picked.push(f); draw();
-        if (picked.length === 3) { const r = enterContest(G.save, picked); toast(r.msg); if (r.ok) { play('coin'); refreshHud(); void saveGame(); } openFestival(); }
-      } }]));
-    }
-    if (!flowers.length) list.appendChild(emptyLine('No flowers in your bag. Marigold sells daisies and sunflowers, and tulips grow on the farm.'));
-    draw();
-    if (s.minutes >= FESTIVAL.dance) {
-      for (const who of LOVE_INTERESTS) {
-        list.appendChild(itemRow(`Ask ${NAMES[who]} to dance`, '♥'.repeat(heartsOf(s, who)), [{ label: 'Ask', soft: true, fn: () => {
-          const r = askToDance(G.save, who); toast(r.msg); if (r.yes) { play('kiss'); void saveGame(); } openFestival();
+    if (contestDone) {
+      $('festivalPicked').textContent = "You have entered this year's flower contest. The Mayor has your bouquet pinned to his lapel.";
+    } else {
+      const flowers = Object.keys(FLOWER_POINTS).filter((f) => (s.inventory[f] ?? 0) > 0);
+      const picked: string[] = [];
+      let enterBtn: HTMLButtonElement | null = null;
+      let clearBtn: HTMLButtonElement | null = null;
+      const draw = () => {
+        $('festivalPicked').textContent = picked.length
+          ? `Your bouquet (${picked.length}/3): ${picked.map((p) => ITEMS[p].name).join(', ')}`
+          : 'Your bouquet (0/3): pick three flowers below';
+        if (enterBtn) enterBtn.disabled = picked.length !== 3;
+        if (clearBtn) clearBtn.disabled = picked.length === 0;
+      };
+      for (const f of flowers) {
+        list.appendChild(itemRow(ITEMS[f].name, `You have ${s.inventory[f]}. Worth ${FLOWER_POINTS[f]}.`, [{ label: 'Add', soft: true, fn: () => {
+          if (picked.length >= 3 || picked.filter((p) => p === f).length >= (s.inventory[f] ?? 0)) return;
+          picked.push(f); draw();
         } }]));
+      }
+      if (flowers.length) {
+        const actions = document.createElement('div');
+        actions.className = 'bigrow';
+        enterBtn = document.createElement('button');
+        enterBtn.className = 'pbtn soft';
+        enterBtn.textContent = 'Enter bouquet';
+        enterBtn.onclick = () => {
+          if (picked.length !== 3) return;
+          const r = enterContest(G.save, picked);
+          toast(r.msg);
+          if (r.ok) { play('coin'); refreshHud(); void saveGame(); }
+          openFestival();
+        };
+        clearBtn = document.createElement('button');
+        clearBtn.className = 'pbtn';
+        clearBtn.textContent = 'Clear';
+        clearBtn.onclick = () => { picked.length = 0; draw(); };
+        actions.appendChild(enterBtn);
+        actions.appendChild(clearBtn);
+        list.appendChild(actions);
+      } else {
+        list.appendChild(emptyLine('No flowers in your bag. Marigold sells daisies and sunflowers, and tulips grow on the farm.'));
+      }
+      draw();
+    }
+    if (s.minutes >= FESTIVAL.dance) {
+      if (danceDone) {
+        list.appendChild(emptyLine('You have had your dance this year.'));
+      } else {
+        for (const who of LOVE_INTERESTS) {
+          list.appendChild(itemRow(`Ask ${NAMES[who]} to dance`, '♥'.repeat(heartsOf(s, who)), [{ label: 'Ask', soft: true, fn: () => {
+            const r = askToDance(G.save, who); toast(r.msg); if (r.yes) { play('kiss'); void saveGame(); } openFestival();
+          } }]));
+        }
       }
     }
   } else {
@@ -504,7 +568,13 @@ export function askSleep(onYes: () => void) {
 export function showSummary(summary: { title: string; lines: string[] }): Promise<void> {
   if (summary.lines.some((l) => /shipped/i.test(l))) play('coin');
   $('summaryTitle').textContent = summary.title;
-  $('summaryLines').innerHTML = summary.lines.map((l) => `<div>${l}</div>`).join('');
+  const box = $('summaryLines');
+  box.innerHTML = '';
+  for (const line of summary.lines) {
+    const div = document.createElement('div');
+    div.textContent = line;
+    box.appendChild(div);
+  }
   openPanel('summaryPanel');
   return new Promise((resolve) => {
     $('summaryOk').onclick = () => { closePanels(); resolve(); };
@@ -515,6 +585,16 @@ export function fade(on: boolean) {
   $('fade').classList.toggle('on', on);
 }
 
+/** Closes normal chat before opening a HUD panel, or blocks opening during a heart scene. */
+function canOpenHudPanel(): boolean {
+  if (G.locked || !G.save.profile) return false;
+  if ($('talk').classList.contains('open')) {
+    if (!$('sceneBar').classList.contains('hidden')) return false;
+    document.dispatchEvent(new CustomEvent('hh-close-talk'));
+  }
+  return true;
+}
+
 export function initUI() {
   document.querySelectorAll('.tool').forEach((b) => {
     const el = b as HTMLElement;
@@ -523,8 +603,9 @@ export function initUI() {
     img.src = drawToolIcon(kind).toDataURL();
     el.addEventListener('click', () => selectTool(kind));
   });
-  $('bagBtn').addEventListener('click', openBag);
+  $('bagBtn').addEventListener('click', () => { if (canOpenHudPanel()) openBag(); });
   $('gearBtn').addEventListener('click', () => {
+    if (!canOpenHudPanel()) return;
     $('farmCode').textContent = farmId();
     openPanel('settingsPanel');
   });
@@ -544,13 +625,20 @@ export function initUI() {
   $('soundBtn').addEventListener('click', () => { setSound(!soundOn()); drawSound(); });
   $('toLogin').addEventListener('click', () => { $('loginMsg').textContent = ''; openPanel('loginPanel'); });
   $('toSetup').addEventListener('click', () => openPanel('setupPanel'));
-  $('loginGo').addEventListener('click', async () => {
+  const loginGo = $('loginGo') as HTMLButtonElement;
+  loginGo.addEventListener('click', async () => {
+    if (loginGo.disabled) return;
     const name = ($('loginName') as HTMLInputElement).value.trim();
     const pw = ($('loginPw') as HTMLInputElement).value;
     if (!name || !pw) { $('loginMsg').textContent = 'Type your farmer\'s name and password.'; return; }
-    if (await logIn(name, pw)) { location.reload(); return; }
-    $('loginMsg').textContent = 'That name and password do not match. Try again.';
-    ($('loginPw') as HTMLInputElement).value = '';
+    loginGo.disabled = true;
+    try {
+      if (await logIn(name, pw)) { location.reload(); return; }
+      $('loginMsg').textContent = 'That name and password do not match. Try again.';
+      ($('loginPw') as HTMLInputElement).value = '';
+    } finally {
+      loginGo.disabled = false;
+    }
   });
   $('logoutBtn').addEventListener('click', async () => {
     await saveGame();
@@ -564,31 +652,45 @@ export function initUI() {
     closePanels();
     document.dispatchEvent(new CustomEvent('hh-chat', { detail: 'marigold' }));
   });
-  $('setupGo').addEventListener('click', async () => {
+  const setupGo = $('setupGo') as HTMLButtonElement;
+  setupGo.addEventListener('click', async () => {
+    if (setupGo.disabled) return;
     const say = (msg: string) => { $('setupMsg').textContent = msg; };
     say('');
     const name = ($('setupName') as HTMLInputElement).value.trim();
     if (!name) { say('Your farmer needs a name.'); return; }
     if (!nameIsKind(name) || nameIsTaken(name)) { say('That name will not do here. Pick another one.'); return; }
-    try {
-      const r = await fetch(`/api/name/${encodeURIComponent(name)}`);
-      if (r.ok && (await r.json()).taken) { say('Another farmer already goes by that name. If that farmer is you, use the log in button at the top of this panel.'); return; }
-    } catch { /* the server keeps the final word when the farm is saved */ }
     const pw = ($('setupPw') as HTMLInputElement).value;
     const pw2 = ($('setupPw2') as HTMLInputElement).value;
     if (pw.length < 4) { say('The password needs at least 4 characters.'); return; }
     if (pw !== pw2) { say('The passwords do not match. Type them again.'); return; }
-    G.save.profile = { name, gender: setupLook.gender, look: setupLook.key, accessory: setupAcc };
-    const kept = await setFarmPassword(pw);
-    if (!kept) say('The password could not be kept just now. Your farm code still opens the farm.');
-    await saveGame();
-    location.reload(); // come back in as the farmer just chosen, letter waiting
+    setupGo.disabled = true;
+    try {
+      try {
+        const r = await fetch(`api/name/${encodeURIComponent(name)}`);
+        if (r.ok && (await r.json()).taken) { say('Another farmer already goes by that name. If that farmer is you, use the log in button at the top of this panel.'); return; }
+      } catch { /* the server keeps the final word when the farm is saved */ }
+      G.save.profile = { name, gender: setupLook.gender, look: setupLook.key, accessory: setupAcc };
+      const kept = await setFarmPassword(pw);
+      if (!kept) say('The password could not be kept just now. Your farm code still opens the farm.');
+      await saveGame();
+      location.reload(); // come back in as the farmer just chosen, letter waiting
+    } finally {
+      setupGo.disabled = false;
+    }
   });
-  $('unlockGo').addEventListener('click', async () => {
+  const unlockGo = $('unlockGo') as HTMLButtonElement;
+  unlockGo.addEventListener('click', async () => {
+    if (unlockGo.disabled) return;
     const pw = ($('unlockPw') as HTMLInputElement).value;
-    if (await unlockFarm(pw)) { location.reload(); return; }
-    $('unlockMsg').textContent = 'That password did not work. Try again.';
-    ($('unlockPw') as HTMLInputElement).value = '';
+    unlockGo.disabled = true;
+    try {
+      if (await unlockFarm(pw)) { location.reload(); return; }
+      $('unlockMsg').textContent = 'That password did not work. Try again.';
+      ($('unlockPw') as HTMLInputElement).value = '';
+    } finally {
+      unlockGo.disabled = false;
+    }
   });
   $('stepsHide').addEventListener('click', () => {
     if (G.save.guide) G.save.guide.off = true;

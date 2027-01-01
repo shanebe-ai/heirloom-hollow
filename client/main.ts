@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { T, COLS, ROWS, layout, drawCoop, drawBarn, drawScarecrow, drawGround, drawHouse, drawTree, drawFence, drawSign, drawSoil, drawFertiliser, drawCrop, drawDeadPlant, drawShippingBox, Farm } from './world';
 import { G, loadGame, startAutosave, tileAt, tileKey, markStep, guideActive } from './state';
 import { initUI, refreshHud, openShip, showSummary, toast, info, anyPanelOpen } from './ui';
-import { ENERGY_COSTS, CROPS, ITEMS, cropStage, isRipe, harvestTile } from '../shared/rules.js';
+import { ENERGY_COSTS, CROPS, ITEMS, cropStage, isRipe, harvestTile, plantSeed } from '../shared/rules.js';
 import { canCapacity, ENTRY_ROW } from '../shared/town.js';
 import { play } from './sound';
 import { House } from './house';
@@ -52,12 +52,17 @@ class Farmyard extends Walker {
 
   constructor() { super('farm'); }
 
+  clearTargets() {
+    super.clearTargets();
+    this.interactTarget = null;
+    this.pendingTile = null;
+    this.animalTarget = null;
+  }
+
   create() {
     (window as unknown as { hh: Farmyard }).hh = this; // handy for testing in the browser
     (window as unknown as { hhG: typeof G }).hhG = G;
     this.beginVisit("Hazel's Farm");
-    this.interactTarget = null;
-    this.pendingTile = null;
     this.farm = layout();
     const f = this.farm;
     this.cols = COLS;
@@ -125,16 +130,20 @@ class Farmyard extends Walker {
     f.blocked[f.bramble.y][f.bramble.x] = true;
 
     this.input.on('gameobjectdown', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.GameObject) => {
-      if (this.talking || this.busy || anyPanelOpen()) return;
+      if (this.talking || this.busy || anyPanelOpen() || G.locked) return;
       const person = this.people.find((p) => p.sprite === obj);
       if (person) { this.tapPerson(person); return; }
       const beast = this.beasts.find((q) => q.img === obj);
       if (beast) {
+        this.clearTargets();
+        this.tweens.killTweensOf(beast.img);
+        beast.next = this.time.now + 4000;
         this.animalTarget = beast.id;
         this.walkTo(Math.floor(beast.img.x / T), Math.floor((beast.img.y - 4) / T), true);
         return;
       }
       if (obj === this.bramble) {
+        this.clearTargets();
         this.talkTarget = 'bramble';
         this.walkTo(f.bramble.x, f.bramble.y, true);
       }
@@ -143,9 +152,8 @@ class Farmyard extends Walker {
       // Tapping a person is handled above; checking that first stops a tap on someone
       // standing right beside you from opening the chat and closing it again at once.
       if (over.length) return;
-      if (this.busy || anyPanelOpen()) return;
+      if (this.busy || anyPanelOpen() || G.locked) return;
       if (this.talking) { this.closeTalk(); return; }
-      this.talkTarget = null;
       this.routeTap(Math.floor(p.worldX / T), Math.floor(p.worldY / T));
     });
     this.finishSetup();
@@ -160,6 +168,7 @@ class Farmyard extends Walker {
 
   /** Work out what a tap on a tile means: the sign, the box, a tool job, or just walking there. */
   routeTap(x: number, y: number) {
+    this.clearTargets();
     const f = this.farm;
     if (x === f.sign.x && y === f.sign.y) { this.interactTarget = 'sign'; this.walkTo(x, y, true); return; }
     if (x === f.shipping.x && y === f.shipping.y) { this.interactTarget = 'ship'; this.walkTo(x, y, true); return; }
@@ -169,10 +178,27 @@ class Farmyard extends Walker {
       if (b[k] && x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + l.h) { this.interactTarget = k; this.walkTo(x, y, true); return; }
     }
     if (b.scarecrow && x === f.scarecrow.x && y === f.scarecrow.y) { this.interactTarget = 'scarecrow'; this.walkTo(x, y, true); return; }
-    this.interactTarget = null;
     if (this.toolApplies(x, y)) { this.pendingTile = { x, y }; this.walkTo(x, y, true); return; }
-    this.pendingTile = null;
     this.walkTo(x, y, false);
+  }
+
+  interactAhead(ax: number, ay: number): boolean {
+    const f = this.farm;
+    if (ax === f.bramble.x && ay === f.bramble.y) { this.openTalk('bramble'); return true; }
+    const beast = this.beasts.find((q) => Math.floor(q.img.x / T) === ax && Math.floor((q.img.y - 4) / T) === ay);
+    if (beast) { openAnimal(beast.id); return true; }
+    if (ax === f.sign.x && ay === f.sign.y) { this.interactTarget = 'sign'; this.arrivedAt(); return true; }
+    if (ax === f.shipping.x && ay === f.shipping.y) { this.interactTarget = 'ship'; this.arrivedAt(); return true; }
+    const b = G.save.buildings ?? {};
+    for (const k of ['coop', 'barn'] as const) {
+      const l = f[k];
+      if (b[k] && ax >= l.x && ax < l.x + l.w && ay >= l.y && ay < l.y + l.h) { this.interactTarget = k; this.arrivedAt(); return true; }
+    }
+    if (b.scarecrow && ax === f.scarecrow.x && ay === f.scarecrow.y) { this.interactTarget = 'scarecrow'; this.arrivedAt(); return true; }
+    if (this.toolApplies(ax, ay)) { this.applyTool(ax, ay); return true; }
+    const me = this.tileOf(this.player);
+    if (this.toolApplies(me.x, me.y)) { this.applyTool(me.x, me.y); return true; }
+    return false;
   }
 
   hasTarget() { return !!(this.talkTarget || this.interactTarget || this.pendingTile || this.animalTarget); }
@@ -227,7 +253,7 @@ class Farmyard extends Walker {
         return ground === 'water' || (!!tile?.crop && !tile.watered && !tile.dead);
       case 'seeds':
         if (G.selectedSeed === 'fertiliser') return !!tile?.tilled && !tile.fert && !tile.dead;
-        return !!tile?.tilled && !tile.crop;
+        return !!tile?.tilled && !tile.crop && !tile.dead;
       case 'hand':
         return !!tile && isRipe(tile);
     }
@@ -242,11 +268,12 @@ class Farmyard extends Walker {
     const face: Dir = x > me.x ? 'right' : x < me.x ? 'left' : y > me.y ? 'down' : 'up';
     this.playerDir = face;
     this.stand(this.player, face);
-    if (s.energy <= 0) { toast('You are out of energy. A good sleep or a meal in town will bring it back.'); return; }
+    const noEnergy = () => toast('You are out of energy. A good sleep or a meal in town will bring it back.');
     let worked = false;
     let step: string | null = null;
     const cap = canCapacity(s);
     if (G.selectedTool === 'hoe') {
+      if (s.energy <= 0) { noEnergy(); return; }
       if (tile?.dead) {
         delete tile.crop; delete tile.age; delete tile.dead;
         tile.tilled = true;
@@ -262,8 +289,17 @@ class Farmyard extends Walker {
       if (worked) { this.fxDust(x * T + 16, y * T + 22); play('hoe'); }
     } else if (G.selectedTool === 'can') {
       if (this.farm.ground[y]?.[x] === 'water') {
-        if (s.can < cap) { s.can = cap; toast('You fill the can at the pond.'); worked = true; }
+        if (s.can < cap) {
+          s.can = cap;
+          this.fxDrops(x * T + 16, y * T + 20);
+          play('water');
+          toast('You fill the can at the pond.');
+          worked = true;
+        } else {
+          toast('The watering can is already full.');
+        }
       } else if (tile?.crop && !tile.watered && !tile.dead) {
+        if (s.energy <= 0) { noEnergy(); return; }
         if (s.can <= 0) { toast('The can is empty. Fill it at the pond.'); return; }
         tile.watered = true;
         this.fxDrops(x * T + 16, y * T + 20);
@@ -285,17 +321,13 @@ class Farmyard extends Walker {
           worked = true;
         }
       } else {
-        const crop = ITEMS[item]?.crop;
-        if (tile?.tilled && !tile.crop && crop) {
-          if ((s.inventory[item] ?? 0) <= 0) { toast('Out of those seeds. The General Store in town has more.'); return; }
-          s.inventory[item] -= 1;
-          if (!s.inventory[item]) delete s.inventory[item];
-          tile.crop = crop;
-          tile.age = 0;
-          tile.watered = false;
+        const r = plantSeed(s, key, item);
+        if (r.ok) {
           worked = true;
           step = 'plant';
           play('plant');
+        } else if (r.msg) {
+          toast(r.msg);
         }
       }
     } else if (G.selectedTool === 'hand') {

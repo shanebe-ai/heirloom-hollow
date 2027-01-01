@@ -7,7 +7,9 @@ import { T, rng, drawTree } from './world';
 import { G, clockLabel } from './state';
 import { refreshHud, info, anyPanelOpen, openPlace, showSummary, openFestival } from './ui';
 import { isFestivalDay } from '../shared/festival.js';
-import { Walker } from './walker';
+import { seasonBirthdays } from '../shared/hearts.js';
+import { SEASONS } from '../shared/rules.js';
+import { Walker, NAMES } from './walker';
 import {
   TOWN_COLS, TOWN_ROWS, BUILDINGS, WEST_GATE, EAST_GATE, RANCH_ROAD, FOUNTAIN, NOTICEBOARD, ENTRY_ROW, townLayout, isOpen, hoursText, isRestDay,
   type Building, type TownGround,
@@ -261,15 +263,14 @@ export class Town extends Walker {
     this.addPlayer(start);
 
     this.input.on('gameobjectdown', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.GameObject) => {
-      if (this.talking || this.busy || anyPanelOpen()) return;
+      if (this.talking || this.busy || anyPanelOpen() || G.locked) return;
       const person = this.people.find((p) => p.sprite === obj);
       if (person) this.tapPerson(person);
     });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length) return;
-      if (this.busy || anyPanelOpen()) return;
+      if (this.busy || anyPanelOpen() || G.locked) return;
       if (this.talking) { this.closeTalk(); return; }
-      this.talkTarget = null;
       this.routeTap(Math.floor(p.worldX / T), Math.floor(p.worldY / T));
     });
     this.finishSetup();
@@ -281,14 +282,28 @@ export class Town extends Walker {
     }
   }
 
+  clearTargets() {
+    super.clearTargets();
+    this.interact = null;
+  }
+
   /** A tap on a building walks to its door; a tap on the fountain or the board walks up to it. */
   routeTap(x: number, y: number) {
+    this.clearTargets();
     const b = BUILDINGS.find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     if (b) { this.interact = { kind: 'building', id: b.id }; this.walkTo(b.front.x, b.front.y, false); return; }
     const t = this.things.find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     if (t) { this.interact = { kind: t.kind }; this.walkTo(x, y, true); return; }
-    this.interact = null;
     this.walkTo(x, y, false);
+  }
+
+  interactAhead(ax: number, ay: number): boolean {
+    const me = this.tileOf(this.player);
+    const door = BUILDINGS.find((q) => (q.front.x === me.x && q.front.y === me.y) || (ax >= q.x && ax < q.x + q.w && ay >= q.y && ay < q.y + q.h));
+    if (door) { this.interact = { kind: 'building', id: door.id }; this.arrivedAt(); return true; }
+    const t = this.things.find((q) => ax >= q.x && ax < q.x + q.w && ay >= q.y && ay < q.y + q.h);
+    if (t) { this.interact = { kind: t.kind }; this.arrivedAt(); return true; }
+    return false;
   }
 
   hasTarget() { return !!(this.talkTarget || this.interact); }
@@ -331,7 +346,14 @@ export class Town extends Walker {
     const s = G.save;
     const store = isOpen('store', s.minutes, s.day, s.season) ? 'The General Store is open now.' : `The General Store: ${hoursText('store')}`;
     const rest = isRestDay(s.day) ? 'Rest day today: the store, the clinic and the Mayor\'s House are shut.' : 'Next rest day is day ' + (Math.floor(s.day / 7) * 7 + 7) + '.';
-    return `${clockLabel().split('  ')[0]}. ${store} ${rest} Flower Festival on Spring 14. Lost: one grey cat, answers to Biscuit.`;
+    const bd = seasonBirthdays(s.season, s.day);
+    const fmt = (list: string[]) => list.map((k) => NAMES[k] ?? k).join(' and ');
+    const bday = bd.today.length
+      ? ` Happy birthday today to ${fmt(bd.today)}!`
+      : bd.next.length && bd.nextDay
+        ? ` Next birthday: ${fmt(bd.next)} on ${SEASONS[s.season]} ${bd.nextDay}.`
+        : '';
+    return `${clockLabel().split('  ')[0]}. ${store} ${rest}${bday} Flower Festival on Spring 14. Lost: one grey cat, answers to Biscuit.`;
   }
 
   onTile(here: { x: number; y: number }) {

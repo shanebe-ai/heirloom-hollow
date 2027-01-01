@@ -1,16 +1,25 @@
 // Little sounds for little moments (Milestone 3), synthesised with the Web
 // Audio API so there are no audio files and no licences. Off by default; the
-// Farm menu turns them on, and the choice is remembered on this device.
+// Farm menu turns them on, and the choice is remembered on this device and save.
+import { G, saveGame } from './state';
 
 const KEY = 'hh-sound';
 let ctx: AudioContext | null = null;
 
 export function soundOn(): boolean {
-  try { return localStorage.getItem(KEY) === 'on'; } catch { return false; }
+  try {
+    const v = localStorage.getItem(KEY);
+    if (v === 'on') return true;
+    if (v === 'off') return false;
+  } catch { /* private mode */ }
+  return G.save.sound === true;
 }
 
 export function setSound(on: boolean) {
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ }
+  if (on) G.save.sound = true;
+  else delete G.save.sound;
+  void saveGame();
   if (on) play('coin');
 }
 

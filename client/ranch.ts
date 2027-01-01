@@ -121,11 +121,12 @@ export class Ranch extends Walker {
     this.addPlayer(start);
 
     this.input.on('gameobjectdown', (_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.GameObject) => {
-      if (this.talking || this.busy || anyPanelOpen()) return;
+      if (this.talking || this.busy || anyPanelOpen() || G.locked) return;
       const person = this.people.find((p) => p.sprite === obj);
       if (person) { this.tapPerson(person); return; }
       const cr = this.critters.find((q) => q.img === obj);
       if (cr) {
+        this.clearTargets();
         this.interact = { kind: 'critter', text: cr.kind === 'cow'
           ? `${cr.name} the cow chews slowly and looks at you as if you owe her an apple. June sells chicks and calves at the ranch house, once Fennick has built you somewhere to keep them.`
           : `${cr.name} the hen tilts her head at you, then goes back to hunting bugs.` };
@@ -134,9 +135,8 @@ export class Ranch extends Walker {
     });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length) return;
-      if (this.busy || anyPanelOpen()) return;
+      if (this.busy || anyPanelOpen() || G.locked) return;
       if (this.talking) { this.closeTalk(); return; }
-      this.talkTarget = null;
       this.routeTap(Math.floor(p.worldX / T), Math.floor(p.worldY / T));
     });
     this.finishSetup();
@@ -148,7 +148,13 @@ export class Ranch extends Walker {
     }
   }
 
+  clearTargets() {
+    super.clearTargets();
+    this.interact = null;
+  }
+
   routeTap(x: number, y: number) {
+    this.clearTargets();
     const b = RANCH_BUILDINGS.find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     if (b) { this.interact = { kind: 'building', id: b.id }; this.walkTo(b.front.x, b.front.y, false); return; }
     if (HIVES.some((h) => h.x === x && h.y === y)) {
@@ -162,8 +168,19 @@ export class Ranch extends Walker {
       this.walkTo(PADDOCK.gate, PADDOCK.y - 2, false);
       return;
     }
-    this.interact = null;
     this.walkTo(x, y, false);
+  }
+
+  interactAhead(ax: number, ay: number): boolean {
+    const me = this.tileOf(this.player);
+    const b = RANCH_BUILDINGS.find((q) => (q.front.x === me.x && q.front.y === me.y) || (ax >= q.x && ax < q.x + q.w && ay >= q.y && ay < q.y + q.h));
+    if (b) { this.interact = { kind: 'building', id: b.id }; this.arrivedAt(); return true; }
+    if (HIVES.some((h) => h.x === ax && h.y === ay)) {
+      this.interact = { kind: 'hive', text: "One of Hugo's beehives. It hums like a kettle about to boil. Best admired from here." };
+      this.arrivedAt();
+      return true;
+    }
+    return false;
   }
 
   hasTarget() { return !!(this.talkTarget || this.interact); }
