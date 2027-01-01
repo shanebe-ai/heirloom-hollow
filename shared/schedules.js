@@ -210,8 +210,11 @@ export function whereIs(who, minutes, day, season = 0, year = 1, steady = '', we
   if (steady === who && m >= hm(STEADY_VISIT[0]) && m < hm(STEADY_VISIT[1])) {
     return { at: 'farm_c', doing: 'visiting the farmer they are going steady with, on Hazel\'s farm', scene: 'farm' };
   }
-  const visit = farmVisits(day, season, year).find((v) => v.who === who && m >= v.from && m < v.to);
-  if (visit) return { at: visit.at, doing: "strolling round Hazel's farm to see how the new farmer is getting on", scene: 'farm' };
+  // Random farm strollers stay in during summer storms.
+  if (weather !== 'storm') {
+    const visit = farmVisits(day, season, year).find((v) => v.who === who && m >= v.from && m < v.to);
+    if (visit) return { at: visit.at, doing: "strolling round Hazel's farm to see how the new farmer is getting on", scene: 'farm' };
+  }
   const rest = isRestDay(day);
   let cur = null;
   for (const s of sched.stops) {
@@ -220,8 +223,15 @@ export function whereIs(who, minutes, day, season = 0, year = 1, steady = '', we
     if (hm(s.from) <= m && (!cur || hm(s.from) >= hm(cur.from))) cur = s;
   }
   if (!cur || cur.at === 'home') return { at: 'home', doing: 'at home', scene: 'home' };
-  // Wet or snowy days send people indoors from the benches and the riverbank; workers stay at their doors, and the fishermen fish anyway.
+  // Wet or snowy days send people indoors from benches and riverbanks; workers stay at their doors,
+  // fishermen fish anyway, and Rosie and Wren shelter at the café and library midday so they are never unreachable all day.
   if ((weather === 'rain' || weather === 'storm' || weather === 'snow') && LEISURE_SPOTS.has(cur.at) && who !== 'theo' && who !== 'gull') {
+    if (who === 'rosie' && m >= hm('12:00') && m < hm('16:00')) {
+      return { at: 'cafe_left', doing: `sheltering from the ${weather === 'snow' ? 'snow' : 'rain'} at the café with a pot of tea`, scene: 'town' };
+    }
+    if (who === 'wren' && m >= hm('11:00') && m < hm('16:00')) {
+      return { at: 'library_left', doing: `sheltering from the ${weather === 'snow' ? 'snow' : 'rain'} at the library with pirate stories`, scene: 'town' };
+    }
     return { at: 'home', doing: `staying in out of the ${weather === 'snow' ? 'snow' : 'rain'}`, scene: 'home' };
   }
   if (cur.at === 'route') {

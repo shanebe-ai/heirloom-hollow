@@ -45,7 +45,7 @@ Every season lasts fourteen days, and every season has its own four crops. The G
 | Autumn | Pumpkins, eggplant, cranberries, yams |
 | Winter | Kale, snow peas, radishes, winter roses |
 
-Tomatoes, blueberries, cranberries and snow peas keep giving after the first picking, like strawberries.
+Tomatoes, blueberries, cranberries and snow peas keep giving after the first picking, like strawberries. Corn is hardy enough to grow through both Summer and Autumn.
 
 **Weather.** The little picture by the clock tells you the sky. Rain and storms water the whole field for you, which is a gift. Summer storms are less of one: a storm can flatten a crop in the night. A scarecrow from Fennick stops that. In winter, snow. When it rains, people sensibly stay in, so the square is quieter.
 
@@ -77,7 +77,7 @@ Walk off the east edge of the farm along the path and you're in town. There's a 
 
 **The little shops.** The pottery sells clay cups, the weaving shop sells silk ribbons, and the library has storybooks. None of them are much use to you. All of them are wonderful gifts.
 
-**The noticeboard.** Worth a look. It knows what day it is.
+**The noticeboard.** Worth a look. It knows what day it is and whose birthday is coming up.
 
 **The smithy.** Fennick builds things for the farm. See Animals, above.
 
@@ -97,13 +97,13 @@ Everyone in the valley has a life. They open their shops, eat lunch, wander the 
 
 **Hearts.** Everyone has ten hearts, shown under their name when you talk. The first chat each day counts. So does a gift. Leave someone alone for a week and they'll cool a little, though never below a heart they've already given you.
 
-**Gifts.** Tap Gift while you're talking. One a day each. Everybody loves a few things, likes a few more, and can't stand one or two. Nobody likes fertiliser. Pay attention to their faces. On someone's birthday a gift counts five times over, so it's worth knowing when that is. They won't tell you outright. Usually.
+**Gifts.** Tap Gift while you're talking. One a day each. Everybody loves a few things, likes a few more, and can't stand one or two. Nobody likes fertiliser. Pay attention to their faces. On someone's birthday a gift counts five times over, so check the noticeboard or your Friends page to keep track.
 
 **Moments.** As people warm to you, they'll have things to say that they've been saving: at two hearts, four, six. Find them in their usual places. The rest of the town has one thing to tell you at five hearts.
 
-**Going steady.** Nine people in the valley might fall for you: Rosie, Kai, Mira, Theo, June, Silas, Amara, Priya and Hana. At eight hearts, one of them may ask. You can say yes. You can also say not now, kindly, and they'll still be your friend. Say yes, and they'll walk out to the farm every evening to see you.
+**Going steady.** Nine people in the valley might fall for you: Rosie, Kai, Mira, Theo, June, Silas, Amara, Priya and Hana. At eight hearts, one of them may ask. You can say yes. You can also say not now, kindly, and they'll still be your friend (and may ask again later if you're still single). Say yes, and they'll walk out to the farm every evening to see you.
 
-**The Friends page.** In the Farm menu: everyone you've met and how they feel about you.
+**The Friends page.** In the Farm menu: everyone you've met, how they feel about you, and their birthday.
 
 ## Little things
 
@@ -116,7 +116,7 @@ Everyone in the valley has a life. They open their shops, eat lunch, wander the 
 | What | How |
 | --- | --- |
 | Walk | Tap a tile (or arrow keys, WASD) |
-| Work the field | Pick a tool below, tap a tile |
+| Work the field | Pick a tool below (or keys 1–4), tap a tile (or Space/Enter/E) |
 | Change seeds or fertiliser | Tap Seeds again |
 | Ship | Tap the wooden box by the house |
 | Sleep | Walk in the farmhouse, tap the bed |

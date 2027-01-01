@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { newSave, advanceNight } from '../shared/rules.js';
 import {
-  BUILDINGS, BUILDING, SPOTS, TOWN_COLS, TOWN_ROWS, WEST_GATE, EAST_GATE, townLayout, RANCH_COLS, RANCH_ROWS, RANCH_GATE, RANCH_BUILDINGS, ranchLayout, isOpen, hoursText, eat, buyAtStore, canCapacity, hadToday,
+  BUILDINGS, BUILDING, SPOTS, TOWN_COLS, TOWN_ROWS, WEST_GATE, EAST_GATE, townLayout, RANCH_COLS, RANCH_ROWS, RANCH_GATE, RANCH_BUILDINGS, ranchLayout, isOpen, hoursText, eat, buyAtStore, buyHay, buyFlower, canCapacity, hadToday,
 } from '../shared/town.js';
 import { SCHEDULES, PEOPLE, whereIs, farmVisits, homeOf } from '../shared/schedules.js';
 import { CHARACTERS } from '../server/characters.js';
@@ -134,7 +134,7 @@ test('the General Store sells seeds at Milestone 1 prices, fertiliser, and one b
   assert.equal(s.coins, 470);
   assert.equal(s.inventory.seed_potato, 1);
   assert.ok(buyAtStore(s, 'fertiliser').ok);
-  assert.equal(s.coins, 420);
+  assert.equal(s.coins, 450);
   assert.equal(s.inventory.fertiliser, 1);
   assert.equal(buyAtStore(s, 'big_can').ok, false, 'not enough coins');
   s.coins = 2000;
@@ -145,6 +145,24 @@ test('the General Store sells seeds at Milestone 1 prices, fertiliser, and one b
   assert.equal(s.can, 40, 'it comes full');
   assert.equal(buyAtStore(s, 'big_can').ok, false, 'one per farmer');
   assert.equal(buyAtStore(s, 'pie').ok, false, 'the store sells no pie');
+});
+
+test('hay at the ranch and cut flowers at Marigold\'s stall respect hours and festival closure', () => {
+  const s = shopSave(10, 2);
+  assert.ok(buyHay(s).ok);
+  assert.equal(s.inventory.hay, 1);
+  assert.equal(s.coins, 480);
+  assert.ok(buyFlower(s, 'daisy').ok);
+  assert.equal(s.inventory.daisy, 1);
+  assert.equal(s.coins, 450);
+  // Closed after hours
+  s.minutes = at(20);
+  assert.equal(buyHay(s).ok, false);
+  assert.equal(buyFlower(s, 'daisy').ok, false);
+  // Closed during Flower Festival
+  s.season = 0; s.day = 14; s.minutes = at(12);
+  assert.equal(buyHay(s).ok, false);
+  assert.equal(buyFlower(s, 'daisy').ok, false);
 });
 
 test('food: café meals once each a day, bread any time the bakery is open, energy capped', () => {

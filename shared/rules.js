@@ -20,24 +20,24 @@ export const ENERGY_COSTS = { hoe: 2, water: 1, plant: 0, harvest: 0 };
  *  nights to ripen again after a harvest (0 means the plant is done). */
 export const CROPS = {
   turnip: { name: 'Turnip', plural: 'turnips', seed: 'seed_turnip', seedCost: 20, days: 4, sell: 35, regrow: 0, seasons: [0] },
-  strawberry: { name: 'Strawberry', plural: 'strawberries', seed: 'seed_strawberry', seedCost: 40, days: 8, sell: 30, regrow: 3, seasons: [0] },
+  strawberry: { name: 'Strawberry', plural: 'strawberries', seed: 'seed_strawberry', seedCost: 40, days: 5, sell: 35, regrow: 2, seasons: [0] },
   potato: { name: 'Potato', plural: 'potatoes', seed: 'seed_potato', seedCost: 30, days: 6, sell: 60, regrow: 0, seasons: [0] },
-  tulip: { name: 'Pink tulip', plural: 'pink tulips', seed: 'seed_tulip', seedCost: 25, days: 7, sell: 70, regrow: 0, seasons: [0] },
+  tulip: { name: 'Pink tulip', plural: 'pink tulips', seed: 'seed_tulip', seedCost: 25, days: 6, sell: 70, regrow: 0, seasons: [0] },
   // Summer
-  tomato: { name: 'Tomato', plural: 'tomatoes', seed: 'seed_tomato', seedCost: 40, days: 8, sell: 45, regrow: 3, seasons: [1], color: '#e8483f' },
-  corn: { name: 'Corn', plural: 'corn', seed: 'seed_corn', seedCost: 60, days: 10, sell: 110, regrow: 0, seasons: [1, 2], color: '#ffd166' },
-  blueberry: { name: 'Blueberry', plural: 'blueberries', seed: 'seed_blueberry', seedCost: 70, days: 9, sell: 40, regrow: 4, seasons: [1], color: '#4f6fd0' },
-  melon: { name: 'Melon', plural: 'melons', seed: 'seed_melon', seedCost: 80, days: 12, sell: 250, regrow: 0, seasons: [1], color: '#7fc35a' },
+  tomato: { name: 'Tomato', plural: 'tomatoes', seed: 'seed_tomato', seedCost: 40, days: 5, sell: 45, regrow: 2, seasons: [1], color: '#e8483f' },
+  corn: { name: 'Corn', plural: 'corn', seed: 'seed_corn', seedCost: 60, days: 9, sell: 130, regrow: 0, seasons: [1, 2], color: '#ffd166' },
+  blueberry: { name: 'Blueberry', plural: 'blueberries', seed: 'seed_blueberry', seedCost: 70, days: 6, sell: 45, regrow: 2, seasons: [1], color: '#4f6fd0' },
+  melon: { name: 'Melon', plural: 'melons', seed: 'seed_melon', seedCost: 80, days: 10, sell: 250, regrow: 0, seasons: [1], color: '#7fc35a' },
   // Autumn
-  pumpkin: { name: 'Pumpkin', plural: 'pumpkins', seed: 'seed_pumpkin', seedCost: 100, days: 13, sell: 320, regrow: 0, seasons: [2], color: '#f08a2c' },
+  pumpkin: { name: 'Pumpkin', plural: 'pumpkins', seed: 'seed_pumpkin', seedCost: 100, days: 11, sell: 320, regrow: 0, seasons: [2], color: '#f08a2c' },
   eggplant: { name: 'Eggplant', plural: 'eggplants', seed: 'seed_eggplant', seedCost: 20, days: 5, sell: 60, regrow: 0, seasons: [2], color: '#7a4fa0' },
-  cranberry: { name: 'Cranberry', plural: 'cranberries', seed: 'seed_cranberry', seedCost: 120, days: 7, sell: 75, regrow: 5, seasons: [2], color: '#c0304a' },
-  yam: { name: 'Yam', plural: 'yams', seed: 'seed_yam', seedCost: 60, days: 10, sell: 160, regrow: 0, seasons: [2], color: '#c97a4a' },
+  cranberry: { name: 'Cranberry', plural: 'cranberries', seed: 'seed_cranberry', seedCost: 100, days: 6, sell: 65, regrow: 3, seasons: [2], color: '#c0304a' },
+  yam: { name: 'Yam', plural: 'yams', seed: 'seed_yam', seedCost: 60, days: 9, sell: 160, regrow: 0, seasons: [2], color: '#c97a4a' },
   // Winter: hardy things that like the cold
   kale: { name: 'Winter kale', plural: 'winter kale', seed: 'seed_kale', seedCost: 30, days: 6, sell: 80, regrow: 0, seasons: [3], color: '#3f8f5a' },
-  snowpea: { name: 'Snow pea', plural: 'snow peas', seed: 'seed_snowpea', seedCost: 50, days: 8, sell: 35, regrow: 3, seasons: [3], color: '#9be07a' },
+  snowpea: { name: 'Snow pea', plural: 'snow peas', seed: 'seed_snowpea', seedCost: 50, days: 5, sell: 40, regrow: 2, seasons: [3], color: '#9be07a' },
   radish: { name: 'Frost radish', plural: 'frost radishes', seed: 'seed_radish', seedCost: 40, days: 7, sell: 110, regrow: 0, seasons: [3], color: '#f26b9d' },
-  winterrose: { name: 'Winter rose', plural: 'winter roses', seed: 'seed_winterrose', seedCost: 60, days: 9, sell: 180, regrow: 0, seasons: [3], color: '#e8e8ff', flower: true },
+  winterrose: { name: 'Winter rose', plural: 'winter roses', seed: 'seed_winterrose', seedCost: 60, days: 8, sell: 180, regrow: 0, seasons: [3], color: '#e8e8ff', flower: true },
 };
 CROPS.tulip.flower = true;
 
@@ -57,11 +57,11 @@ export const ITEMS = {
   seed_strawberry: { name: 'Strawberry seeds', plural: 'strawberry seeds', buy: CROPS.strawberry.seedCost, crop: 'strawberry' },
   seed_potato: { name: 'Potato seeds', plural: 'potato seeds', buy: CROPS.potato.seedCost, crop: 'potato' },
   seed_tulip: { name: 'Pink tulip seeds', plural: 'pink tulip seeds', buy: CROPS.tulip.seedCost, crop: 'tulip' },
-  fertiliser: { name: 'Basic fertiliser', plural: 'basic fertiliser', buy: 50 },
+  fertiliser: { name: 'Basic fertiliser', plural: 'basic fertiliser', buy: 20 },
   // Animals and what they give
-  hay: { name: 'Hay', plural: 'hay', buy: 50 },
-  egg: { name: 'Egg', plural: 'eggs', sell: 50 },
-  milk: { name: 'Milk', plural: 'milk', sell: 125 },
+  hay: { name: 'Hay', plural: 'hay', buy: 20 },
+  egg: { name: 'Egg', plural: 'eggs', sell: 70 },
+  milk: { name: 'Milk', plural: 'milk', sell: 150 },
   blue_ribbon: { name: 'Blue ribbon', plural: 'blue ribbons', gift: true },
   // Food to carry: eat it from the bag, or give it as a gift.
   pie: { name: 'Slice of pie', plural: 'slices of pie', food: 'pie' },
@@ -84,6 +84,7 @@ export function newSave() {
     season: 0,
     year: 1,
     minutes: DAY_START,
+    weather: 'sunny',
     coins: START_COINS,
     energy: MAX_ENERGY,
     can: CAN_CAPACITY,
@@ -108,6 +109,26 @@ export function isRipe(tile) {
   return cropStage(tile) === 4;
 }
 
+/** Plant one seed on a tilled, empty tile. Refuses out-of-season seeds so
+ *  crops can neither exploit off-season growth nor silently wither on Day 14. */
+export function plantSeed(save, key, item) {
+  const tile = save.tiles[key];
+  const cropKey = ITEMS[item]?.crop;
+  const crop = cropKey && CROPS[cropKey];
+  if (!tile?.tilled || tile.crop || tile.dead || !crop) return { ok: false, msg: 'You cannot plant that here.' };
+  if (!crop.seasons.includes(save.season)) {
+    const when = crop.seasons.map((s) => SEASONS[s]).join(' or ');
+    return { ok: false, msg: `${crop.name} will not grow in ${SEASONS[save.season]}. Save the seeds for ${when}.` };
+  }
+  if ((save.inventory[item] ?? 0) <= 0) return { ok: false, msg: 'Out of those seeds. The General Store in town has more.' };
+  save.inventory[item] -= 1;
+  if (!save.inventory[item]) delete save.inventory[item];
+  tile.crop = cropKey;
+  tile.age = 0;
+  tile.watered = save.weather === 'rain' || save.weather === 'storm';
+  return { ok: true, msg: '' };
+}
+
 /** Harvest one tile. Returns the item gained, or null when there is nothing to pick.
  *  Regrowing crops stay planted and drop back so they ripen again in `regrow` nights;
  *  the rest leave plain tilled soil behind. */
@@ -117,9 +138,15 @@ export function harvestTile(save, key) {
   const cropKey = tile.crop;
   const crop = CROPS[cropKey];
   save.inventory[cropKey] = (save.inventory[cropKey] ?? 0) + 1;
-  if (crop.regrow > 0) tile.age = crop.days - crop.regrow;
-  else { delete tile.crop; delete tile.age; }
-  tile.watered = false;
+  const wet = save.weather === 'rain' || save.weather === 'storm';
+  if (crop.regrow > 0) {
+    tile.age = crop.days - crop.regrow;
+    tile.watered = wet;
+  } else {
+    delete tile.crop;
+    delete tile.age;
+    tile.watered = false;
+  }
   return cropKey;
 }
 
@@ -137,10 +164,11 @@ function seeded(n) {
 export const WEATHERS = ['sunny', 'cloudy', 'rain', 'storm', 'snow'];
 
 /** The day's weather, decided by the date so it is the same on every phone. Hazel's first
- *  week is always fair, so a new farmer learns to water. Storms in summer, snow in winter. */
+ *  week and Flower Festival day are always fair. Storms in summer, snow in winter. */
 export function rollWeather(save) {
   const idx = dayIndexOf(save);
   if (save.year === 1 && save.season === 0 && save.day <= 7) return 'sunny';
+  if (save.season === 0 && save.day === 14) return 'sunny';
   const r = seeded(idx);
   if (save.season === 3) return r < 0.35 ? 'snow' : r < 0.6 ? 'cloudy' : 'sunny';
   if (save.season === 1) return r < 0.08 ? 'storm' : r < 0.2 ? 'rain' : r < 0.35 ? 'cloudy' : 'sunny';
@@ -162,11 +190,12 @@ export const FARM_BUILDINGS = {
 export function animalsOvernight(save, seasonChanged = false) {
   const lines = [];
   const today = dayIndexOf(save) - 1; // the day that just ended
+  const endedSeason = seasonChanged ? (save.season + SEASONS.length - 1) % SEASONS.length : save.season;
   for (const a of save.animals ?? []) {
     const def = ANIMALS[a.kind];
     if (!def) continue;
-    // In summer they graze for themselves.
-    const fed = a.fed === today || (save.season === 1 && !seasonChanged);
+    // In summer they graze for themselves, including on Summer 14 as autumn arrives.
+    const fed = a.fed === today || endedSeason === 1;
     const petted = a.petted === today;
     a.happy = Math.max(0, Math.min(100, (a.happy ?? 50) + (fed ? 5 : -15) + (petted ? 6 : -2)));
     a.age = (a.age ?? 0) + 1;
@@ -207,10 +236,11 @@ export function buyBuilding(save, id) {
   return { ok: true, msg: `Fennick builds you a ${b.name.toLowerCase()}. It is standing on the farm by morning. Well, by now.` };
 }
 
-/** Feed an animal from the bag (hay), once a day. */
+/** Feed an animal from the bag (hay), once a day. In summer they graze for themselves. */
 export function feedAnimal(save, id) {
   const a = (save.animals ?? []).find((x) => x.id === id);
   if (!a) return { ok: false, msg: 'Nobody here by that name.' };
+  if (save.season === 1) return { ok: false, msg: `${a.name} is grazing on summer grass today. Save your hay for autumn.` };
   const today = dayIndexOf(save);
   if (a.fed === today) return { ok: false, msg: `${a.name} has eaten today.` };
   if ((save.inventory.hay ?? 0) <= 0) return { ok: false, msg: `${a.name} looks at your empty hands. Hay comes from June's ranch.` };
@@ -271,11 +301,11 @@ export function advanceNight(save) {
   const weather = rollWeather(save);
   save.weather = weather;
 
-  // Crops: watered ones grow a night, dry ones pause. On a season change,
-  // anything not suited to the new season withers where it stands.
+  // Crops: watered ones grow a night, dry ones pause. Anything not suited to
+  // the current season withers where it stands.
   for (const tile of Object.values(save.tiles)) {
     if (tile.crop && !tile.dead) {
-      if (seasonChanged && !CROPS[tile.crop].seasons.includes(save.season)) {
+      if (!CROPS[tile.crop].seasons.includes(save.season)) {
         tile.dead = true;
       } else if (tile.watered) {
         // Fertiliser gives one extra stage on the first watered night, then it is spent.
@@ -304,6 +334,18 @@ export function advanceNight(save) {
 
   // Friendships cool a little after a week without a word.
   driftHearts(save);
+
+  // Soft-lock guard: if the farmer wakes with no live crops, no sellable goods,
+  // no seasonal seeds, no animals and not enough coins for the cheapest seed,
+  // Pip and Poppy leave a handful of starter seeds on the step.
+  const starter = Object.values(CROPS).filter((c) => c.seasons.includes(save.season)).sort((a, b) => a.seedCost - b.seedCost)[0];
+  const hasCrop = Object.values(save.tiles).some((t) => t.crop && !t.dead);
+  const hasSeeds = Object.entries(save.inventory).some(([k, n]) => n > 0 && ITEMS[k]?.crop && CROPS[ITEMS[k].crop]?.seasons.includes(save.season));
+  const hasSellable = Object.entries(save.inventory).some(([k, n]) => n > 0 && (ITEMS[k]?.sell ?? 0) > 0);
+  if (starter && save.coins < starter.seedCost && !hasCrop && !hasSeeds && !hasSellable && !(save.animals?.length)) {
+    save.inventory[starter.seed] = (save.inventory[starter.seed] ?? 0) + 5;
+    lines.push(`Pip and Poppy left 5 ${starter.name.toLowerCase()} seeds on the step with a note: "On the house till the harvest comes in."`);
+  }
 
   return { lines, payout, seasonChanged };
 }

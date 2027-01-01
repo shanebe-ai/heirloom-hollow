@@ -3,6 +3,8 @@
 // place. Lines are [speaker, mood, text]; 'you' is the farmer. {name} is the
 // farmer's name. At 8 hearts a love interest asks to go steady: a real choice.
 
+import { dayIndex } from './hearts.js';
+
 const S = (id, who, hearts, at, lines, extra = {}) => ({ id, who, hearts, at, lines, ...extra });
 
 export const SCENES = [
@@ -291,11 +293,14 @@ export const SCENES = [
   S('marigold5', 'marigold', 5, null, [['marigold', 'happy', 'A flower given means more than a flower kept. So here: a whole bunch, for you. You\'ve been the best neighbour my stall ever had.']]),
 ];
 
-/** The scene to play now, if any: right person, enough hearts, right place, not seen. */
+/** The scene to play now, if any: right person, enough hearts, right place, not seen.
+ *  A steady proposal declined with "Not now" can be offered again after a week. */
 export function sceneFor(save, who, at) {
   const seen = new Set(save.scenesSeen ?? []);
   const hearts = Math.floor((save.hearts?.[who] ?? 0) / 100);
+  const declinedAt = save.steadyDeclined?.[who];
+  const cooled = declinedAt === undefined || dayIndex(save) - declinedAt >= 7;
   return SCENES.find((s) => s.who === who && hearts >= s.hearts && !seen.has(s.id)
-    && (!s.at || s.at.includes(at) || String(at).startsWith('farm_'))
-    && (!s.steady || !save.steady)) ?? null;
+    && (!s.at || s.at.includes(at))
+    && (!s.steady || (!save.steady && cooled))) ?? null;
 }

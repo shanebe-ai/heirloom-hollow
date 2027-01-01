@@ -29,6 +29,7 @@ export interface Save {
   gifted?: Record<string, number>;
   scenesSeen?: string[];
   steady?: string;
+  steadyDeclined?: Record<string, number>;
   sound?: boolean;
   weather?: string;
   buildings?: Record<string, boolean>;
@@ -86,6 +87,7 @@ export declare const ITEMS: Record<string, ItemDef>;
 export declare function newSave(): Save;
 export declare function cropStage(tile: Tile | undefined): number;
 export declare function isRipe(tile: Tile | undefined): boolean;
+export declare function plantSeed(save: Save, key: string, item: string): { ok: boolean; msg: string };
 export declare function harvestTile(save: Save, key: string): string | null;
 export declare function passOutPenalty(coins: number): number;
 export declare const WEATHERS: string[];

@@ -2,7 +2,7 @@
 // what the shops sell. Pure data and pure functions, shared by the game and its
 // tests. Code decides prices, hours and what a meal does; nobody talks in here.
 
-import { ITEMS, CROPS, MAX_ENERGY } from './rules.js';
+import { ITEMS, CROPS, MAX_ENERGY, FLOWER_STALL } from './rules.js';
 
 export const TOWN_COLS = 40;
 export const TOWN_ROWS = 30;
@@ -253,7 +253,7 @@ export function eatFromBag(save, item) {
 
 /** The General Store's shelves, beyond the seeds. */
 export const STORE_GOODS = [
-  { id: 'fertiliser', name: 'Basic fertiliser', price: 50, about: 'Spread it on tilled soil. The crop there grows one extra stage on its first watered night.' },
+  { id: 'fertiliser', name: 'Basic fertiliser', price: 20, about: 'Spread it on tilled soil. The crop there grows one extra stage on its first watered night.' },
   { id: 'big_can', name: 'Bigger watering can', price: 1500, about: 'Holds 40 waters instead of 20. One per farmer.' },
 ];
 
@@ -308,6 +308,29 @@ export function buyAtStore(save, id) {
   save.inventory[id] = (save.inventory[id] ?? 0) + 1;
   const name = crop ? `${crop.name.toLowerCase()} seed` : ITEMS[id].name.toLowerCase();
   return { ok: true, msg: `Bought ${crop ? 'a' : 'some'} ${name} for ${price} coins. You have ${save.coins} coins.` };
+}
+
+/** Buy a bale of hay at June's ranch house. Opening hours apply. */
+export function buyHay(save) {
+  if (!isOpen('ranch_house', save.minutes, save.day, save.season)) return { ok: false, msg: `${BUILDING.ranch_house.name} is closed. ${hoursText('ranch_house')}` };
+  const price = ITEMS.hay.buy ?? 20;
+  if (save.coins < price) return { ok: false, msg: `Hay is ${price} coins. You have ${save.coins}.` };
+  save.coins -= price;
+  save.inventory.hay = (save.inventory.hay ?? 0) + 1;
+  return { ok: true, msg: `A bale of hay for ${price} coins. You have ${save.coins} coins.` };
+}
+
+/** Buy a cut flower from Marigold's stall on the farm (8am to 6pm, closed during the Flower Festival). */
+export function buyFlower(save, item) {
+  const entry = FLOWER_STALL.find((f) => f.item === item);
+  if (!entry || !ITEMS[item]) return { ok: false, msg: 'Marigold does not sell that.' };
+  const m = save.minutes % (24 * 60);
+  if (save.season === 0 && save.day === 14 && m >= 10 * 60 && m < 16 * 60) return { ok: false, msg: "Marigold's stall is closed for the Flower Festival." };
+  if (m < 8 * 60 || m >= 18 * 60) return { ok: false, msg: "Marigold's stall is closed. Open 8am to 6pm." };
+  if (save.coins < entry.price) return { ok: false, msg: `That is ${entry.price} coins. You have ${save.coins}.` };
+  save.coins -= entry.price;
+  save.inventory[item] = (save.inventory[item] ?? 0) + 1;
+  return { ok: true, msg: `Bought a ${ITEMS[item].name.toLowerCase()} for ${entry.price} coins. You have ${save.coins} coins.` };
 }
 
 /** How much water the farmer's can holds. */

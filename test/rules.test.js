@@ -169,3 +169,38 @@ test('a name the game keeps for its own people is off limits to farmers', async 
   assert.equal(nameIsTaken('Rowan'), false);
   assert.equal(nameIsTaken('Rosemary'), false);
 });
+
+test('new farms start with sunny weather, planting enforces seasons, and rain waters new/regrowing crops', async () => {
+  const { plantSeed } = await import('../shared/rules.js');
+  const s = newSave();
+  assert.equal(s.weather, 'sunny');
+  s.inventory.seed_melon = 1;
+  assert.equal(plantSeed(s, '11,3', 'seed_melon').ok, false, 'melons cannot be planted in Spring');
+  assert.equal(s.inventory.seed_melon, 1);
+  s.weather = 'rain';
+  assert.equal(plantSeed(s, '11,3', 'seed_turnip').ok, true);
+  assert.equal(s.tiles['11,3'].watered, true, 'rain waters a freshly planted seed');
+  s.tiles['12,3'] = { tilled: true, crop: 'strawberry', age: CROPS.strawberry.days, watered: true };
+  assert.equal(harvestTile(s, '12,3'), 'strawberry');
+  assert.equal(s.tiles['12,3'].watered, true, 'regrowing crop stays watered in rain');
+});
+
+test('economy balance: every regrow crop profits in a 14-day season, animals beat hay, and broke farmers get starter seeds', async () => {
+  const { ITEMS } = await import('../shared/rules.js');
+  // Every regrowing crop planted on Day 1 should make a healthy profit over 13 watered nights.
+  for (const [k, c] of Object.entries(CROPS)) {
+    if (!c.regrow) continue;
+    const harvests = 1 + Math.floor((13 - c.days) / c.regrow);
+    assert.ok(harvests * c.sell > c.seedCost, `${k}: ${harvests} harvests * ${c.sell} > ${c.seedCost}`);
+  }
+  assert.ok(ITEMS.egg.sell > ITEMS.hay.buy, 'eggs earn profit above hay cost');
+  assert.ok(ITEMS.milk.sell > ITEMS.hay.buy, 'milk earns profit above hay cost');
+  // Soft-lock guard: broke farmer with nothing left gets 5 free seasonal starter seeds in the morning.
+  const broke = newSave();
+  broke.coins = 0;
+  broke.inventory = {};
+  broke.tiles = { '11,3': { tilled: true } };
+  const r = advanceNight(broke);
+  assert.equal(broke.inventory.seed_turnip, 5);
+  assert.ok(r.lines.some((l) => /Pip and Poppy left 5/.test(l)));
+});

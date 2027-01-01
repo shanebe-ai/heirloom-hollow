@@ -11,33 +11,35 @@ export const DRIFT_AFTER_DAYS = 7;
 export const DRIFT_POINTS = 10;
 export const STEADY_HEARTS = 8;
 
+const SEASON_NAMES = ['Spring', 'Summer', 'Autumn', 'Winter'];
+
 /** What each person loves, likes and can't stand, and their birthday (season 0 to 3, day 1 to 14).
  *  Anything not listed is a kind thought: neutral. Fertiliser is never a good gift. */
 export const TASTES = {
-  rosie: { loved: ['tulip', 'daisy'], liked: ['sunflower', 'ribbon', 'honey'], disliked: ['potato'], birthday: [0, 9] },
-  kai: { loved: ['pie', 'potato'], liked: ['bread', 'clay_cup'], disliked: ['daisy', 'ribbon'], birthday: [3, 4] },
-  mira: { loved: ['book', 'strawberry'], liked: ['honey', 'sunflower'], disliked: ['turnip'], birthday: [2, 11] },
-  theo: { loved: ['pie', 'honey'], liked: ['potato', 'strawberry'], disliked: ['book', 'ribbon'], birthday: [1, 6] },
-  june: { loved: ['potato', 'turnip'], liked: ['bread', 'pie', 'sunflower'], disliked: ['ribbon', 'tulip'], birthday: [1, 13] },
-  silas: { loved: ['honey', 'sunflower'], liked: ['book', 'bread'], disliked: ['turnip'], birthday: [2, 3] },
-  amara: { loved: ['strawberry', 'sunflower'], liked: ['clay_cup', 'honey'], disliked: ['ribbon'], birthday: [0, 5] },
-  priya: { loved: ['ribbon', 'tulip'], liked: ['daisy', 'strawberry'], disliked: ['potato'], birthday: [3, 10] },
-  hana: { loved: ['honey', 'clay_cup'], liked: ['strawberry', 'book'], disliked: ['pie'], birthday: [3, 1] },
-  mayor: { loved: ['pie'], liked: ['bread', 'sunflower'], disliked: ['turnip'], birthday: [0, 2] },
-  pip: { loved: ['strawberry'], liked: ['pie', 'honey'], disliked: ['book'], birthday: [1, 8] },
-  poppy: { loved: ['ribbon'], liked: ['strawberry', 'book'], disliked: ['potato'], birthday: [1, 8] },
-  fennick: { loved: ['bread'], liked: ['potato', 'honey'], disliked: ['tulip'], birthday: [2, 7] },
-  ines: { loved: ['strawberry'], liked: ['turnip', 'potato', 'book'], disliked: ['pie'], birthday: [3, 12] },
-  tibbs: { loved: ['tulip'], liked: ['honey', 'clay_cup'], disliked: ['turnip'], birthday: [2, 1] },
-  wren: { loved: ['pie'], liked: ['strawberry', 'honey'], disliked: ['turnip', 'book'], birthday: [1, 2] },
-  ollie: { loved: ['bread'], liked: ['pie', 'book'], disliked: ['tulip'], birthday: [0, 12] },
-  clementine: { loved: ['sunflower'], liked: ['ribbon', 'tulip', 'book'], disliked: ['potato'], birthday: [2, 13] },
-  benji: { loved: ['honey'], liked: ['strawberry', 'potato'], disliked: ['bread'], birthday: [3, 7] },
-  gull: { loved: ['pie'], liked: ['potato', 'bread'], disliked: ['tulip', 'daisy'], birthday: [1, 11] },
-  lottie: { loved: ['book'], liked: ['daisy', 'ribbon'], disliked: ['turnip'], birthday: [0, 7] },
-  hugo: { loved: ['sunflower'], liked: ['daisy', 'tulip'], disliked: ['honey'], birthday: [1, 4] },
-  jed: { loved: ['potato'], liked: ['bread', 'pie'], disliked: ['ribbon'], birthday: [2, 9] },
-  marigold: { loved: ['clay_cup'], liked: ['strawberry', 'honey'], disliked: ['daisy'], birthday: [0, 13] },
+  rosie: { loved: ['tulip', 'daisy', 'winterrose'], liked: ['sunflower', 'ribbon', 'honey', 'blueberry'], disliked: ['potato'], birthday: [0, 9] },
+  kai: { loved: ['pie', 'potato', 'pumpkin'], liked: ['bread', 'clay_cup', 'corn', 'yam'], disliked: ['daisy', 'ribbon'], birthday: [3, 4] },
+  mira: { loved: ['book', 'strawberry', 'winterrose'], liked: ['honey', 'sunflower', 'cranberry', 'blueberry'], disliked: ['turnip'], birthday: [2, 11] },
+  theo: { loved: ['pie', 'honey', 'melon'], liked: ['potato', 'strawberry', 'corn', 'egg'], disliked: ['book', 'ribbon'], birthday: [1, 6] },
+  june: { loved: ['potato', 'turnip', 'milk', 'egg'], liked: ['bread', 'pie', 'sunflower', 'corn', 'pumpkin'], disliked: ['ribbon', 'tulip'], birthday: [1, 13] },
+  silas: { loved: ['honey', 'sunflower', 'cranberry'], liked: ['book', 'bread', 'yam', 'winterrose'], disliked: ['turnip'], birthday: [2, 3] },
+  amara: { loved: ['strawberry', 'sunflower', 'eggplant'], liked: ['clay_cup', 'honey', 'tomato', 'pumpkin'], disliked: ['ribbon'], birthday: [0, 5] },
+  priya: { loved: ['ribbon', 'tulip', 'winterrose', 'blueberry'], liked: ['daisy', 'strawberry', 'melon'], disliked: ['potato'], birthday: [3, 10] },
+  hana: { loved: ['honey', 'clay_cup', 'winterrose', 'snowpea'], liked: ['strawberry', 'book', 'radish', 'kale'], disliked: ['pie'], birthday: [3, 1] },
+  mayor: { loved: ['pie', 'pumpkin', 'blue_ribbon'], liked: ['bread', 'sunflower', 'melon', 'milk'], disliked: ['turnip'], birthday: [0, 2] },
+  pip: { loved: ['strawberry', 'melon'], liked: ['pie', 'honey', 'blueberry', 'corn'], disliked: ['book'], birthday: [1, 8] },
+  poppy: { loved: ['ribbon', 'cranberry'], liked: ['strawberry', 'book', 'snowpea', 'radish'], disliked: ['potato'], birthday: [1, 8] },
+  fennick: { loved: ['bread', 'yam'], liked: ['potato', 'honey', 'pumpkin', 'egg'], disliked: ['tulip'], birthday: [2, 7] },
+  ines: { loved: ['strawberry', 'kale'], liked: ['turnip', 'potato', 'book', 'snowpea', 'radish', 'tomato'], disliked: ['pie'], birthday: [3, 12] },
+  tibbs: { loved: ['tulip', 'egg', 'milk'], liked: ['honey', 'clay_cup', 'pumpkin', 'blueberry', 'cranberry'], disliked: ['turnip'], birthday: [2, 1] },
+  wren: { loved: ['pie', 'melon'], liked: ['strawberry', 'honey', 'blueberry', 'corn'], disliked: ['turnip', 'book', 'kale'], birthday: [1, 2] },
+  ollie: { loved: ['bread', 'tomato'], liked: ['pie', 'book', 'egg', 'corn'], disliked: ['tulip'], birthday: [0, 12] },
+  clementine: { loved: ['sunflower', 'winterrose'], liked: ['ribbon', 'tulip', 'book', 'yam', 'cranberry', 'milk'], disliked: ['potato'], birthday: [2, 13] },
+  benji: { loved: ['honey', 'egg', 'milk', 'pumpkin'], liked: ['strawberry', 'potato', 'blueberry', 'cranberry'], disliked: ['bread'], birthday: [3, 7] },
+  gull: { loved: ['pie', 'radish'], liked: ['potato', 'bread', 'yam', 'corn'], disliked: ['tulip', 'daisy'], birthday: [1, 11] },
+  lottie: { loved: ['book', 'blueberry'], liked: ['daisy', 'ribbon', 'tomato', 'snowpea'], disliked: ['turnip'], birthday: [0, 7] },
+  hugo: { loved: ['sunflower', 'melon'], liked: ['daisy', 'tulip', 'winterrose', 'blueberry'], disliked: ['honey'], birthday: [1, 4] },
+  jed: { loved: ['potato', 'corn'], liked: ['bread', 'pie', 'egg', 'milk', 'yam'], disliked: ['ribbon'], birthday: [2, 9] },
+  marigold: { loved: ['clay_cup', 'winterrose'], liked: ['strawberry', 'honey', 'melon', 'eggplant'], disliked: ['daisy'], birthday: [0, 13] },
 };
 
 /** A count of days since the farm began, for daily rules and drift. */
@@ -62,6 +64,28 @@ export function tasteOf(who, item) {
 export function isBirthday(save, who) {
   const b = TASTES[who]?.birthday;
   return !!b && b[0] === save.season && b[1] === save.day;
+}
+
+export function birthdayText(who) {
+  const b = TASTES[who]?.birthday;
+  return b ? `${SEASON_NAMES[b[0]]} ${b[1]}` : '';
+}
+
+/** Birthdays happening today, or the next upcoming one in the current season. */
+export function seasonBirthdays(season, day) {
+  const today = [];
+  let nextDay = Infinity;
+  const next = [];
+  for (const [who, t] of Object.entries(TASTES)) {
+    const [bs, bd] = t.birthday;
+    if (bs !== season) continue;
+    if (bd === day) today.push(who);
+    else if (bd > day) {
+      if (bd < nextDay) { nextDay = bd; next.length = 0; next.push(who); }
+      else if (bd === nextDay) next.push(who);
+    }
+  }
+  return { today, nextDay: Number.isFinite(nextDay) ? nextDay : null, next };
 }
 
 function addPoints(save, who, n) {
