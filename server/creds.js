@@ -36,6 +36,7 @@ export class CredStore {
   constructor(dir) {
     this.dir = dir;
     this.ready = mkdir(dir, { recursive: true });
+    this.locks = new Map();
   }
 
   path(id) {
@@ -52,17 +53,25 @@ export class CredStore {
 
   async store(id, cred) {
     await this.ready;
-    const tmp = `${this.path(id)}.${process.pid}.tmp`;
+    const tmp = `${this.path(id)}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     await writeFile(tmp, JSON.stringify(cred));
     await rename(tmp, this.path(id));
   }
 
-  /** Remember one more trusted device for this farm, oldest forgotten past the cap. */
+  /** Remember one more trusted device for this farm, oldest forgotten past the cap.
+   *  Serialized per farm so concurrent logins never overwrite each other's tokens. */
   async addDevice(id, cred, token) {
-    const devices = Array.isArray(cred.devices) ? cred.devices : [];
-    devices.push(tokenHash(token));
-    cred.devices = devices.slice(-MAX_DEVICES);
-    await this.store(id, cred);
+    const prev = this.locks.get(id) ?? Promise.resolve();
+    const next = prev.catch(() => {}).then(async () => {
+      const current = (await this.load(id)) ?? cred;
+      const devices = Array.isArray(current.devices) ? [...current.devices] : [];
+      devices.push(tokenHash(token));
+      current.devices = devices.slice(-MAX_DEVICES);
+      cred.devices = current.devices;
+      await this.store(id, current);
+    });
+    this.locks.set(id, next);
+    try { await next; } finally { if (this.locks.get(id) === next) this.locks.delete(id); }
   }
 
   /** True when this device token is trusted for this farm. */

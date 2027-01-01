@@ -157,3 +157,31 @@ test('the AI hears the weather and the festival in words', async () => {
   assert.match(placeLine('kai', { minutes: at(11), day: 14, season: 'Spring', weather: 'sunny' }), /Flower Festival/);
   assert.doesNotMatch(placeLine('kai', { minutes: at(11), day: 3, season: 'Spring', weather: 'constructor' }), /undefined|function/);
 });
+
+test('Summer grazing includes Summer 14, refuses hay waste in Summer, and Flower Festival is always fair', () => {
+  const s = dayOf(1, 14, 2); // Summer 14
+  s.buildings = { coop: true };
+  s.animals = [{ id: 'h1', kind: 'hen', name: 'Dot', happy: 60, age: 4, fed: -1, petted: -1 }];
+  s.inventory.hay = 3;
+  assert.equal(feedAnimal(s, 'h1').ok, false, 'summer grazing refuses hay');
+  assert.equal(s.inventory.hay, 3);
+  const r = advanceNight(s); // Summer 14 -> Autumn 1
+  assert.equal(s.season, 2);
+  assert.equal(s.inventory.egg, 1, 'hen grazed on Summer 14 and laid an egg on Autumn 1');
+  assert.ok(!r.lines.some((l) => /went hungry/.test(l)));
+  // Flower Festival day (Spring 14) is always sunny in any year.
+  for (let y = 1; y <= 6; y++) assert.equal(rollWeather(dayOf(0, 14, y)), 'sunny');
+});
+
+test('in rain/snow Rosie and Wren shelter in town midday, storms keep farm strollers home, and animal names are sanitized on save', () => {
+  assert.equal(whereIs('rosie', at(13), 9, 0, 1, '', 'rain').at, 'cafe_left');
+  assert.equal(whereIs('wren', at(13), 9, 3, 1, '', 'snow').at, 'library_left');
+  // Random strollers stay in during summer storms.
+  const anyStroller = PEOPLE.some((p) => whereIs(p, at(11), 3, 1, 2, '', 'storm').scene === 'farm' && p !== 'marigold');
+  assert.equal(anyStroller, false);
+  // validateSave strips HTML characters from animal names.
+  const s = newSave();
+  s.animals = [{ id: 'h1', kind: 'hen', name: '<b>Dot</b>', happy: 60, age: 1, fed: -1, petted: -1 }];
+  const v = validateSave(s);
+  assert.equal(v.animals[0].name, 'bDotb');
+});

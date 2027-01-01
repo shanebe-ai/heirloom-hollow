@@ -5,6 +5,7 @@
 // over the old save, so a crash mid write cannot corrupt a farm.
 import { mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { CROPS, ITEMS, GUIDE_STEP_IDS, FARMER_LOOKS, WEATHERS, ANIMALS, FARM_BUILDINGS, nameIsKind, nameIsTaken, nameFold } from '../shared/rules.js';
 import { TASTES, LOVE_INTERESTS } from '../shared/hearts.js';
 import { SCENES } from '../shared/scenes.js';
@@ -135,6 +136,8 @@ export function validateSave(body, opts = {}) {
     if (seen.length) save.scenesSeen = seen;
   }
   if (typeof body.steady === 'string' && LOVE_INTERESTS.includes(body.steady)) save.steady = body.steady;
+  const steadyDeclined = perPerson(body.steadyDeclined, 1_000_000);
+  if (steadyDeclined) save.steadyDeclined = steadyDeclined;
   if (body.sound === true) save.sound = true;
 
   // Seasons: the day's weather, farm buildings, animals and festivals done.
@@ -146,7 +149,10 @@ export function validateSave(body, opts = {}) {
   if (Array.isArray(body.animals)) {
     const animals = body.animals.slice(0, 6).filter((a) => a && ANIMALS[a.kind] && typeof a.id === 'string' && typeof a.name === 'string'
       && num(a.happy, 0, 100) && num(a.age, 0, 100000) && num(a.fed, -1, 1_000_000) && num(a.petted, -1, 1_000_000))
-      .map((a) => ({ id: a.id.slice(0, 24), kind: a.kind, name: a.name.slice(0, 12), happy: Math.floor(a.happy), age: Math.floor(a.age), fed: Math.floor(a.fed), petted: Math.floor(a.petted) }));
+      .map((a) => {
+        const cleanName = a.name.replace(/[^\p{L}\p{N} ']/gu, '').trim().slice(0, 12) || ANIMALS[a.kind].name;
+        return { id: a.id.slice(0, 24), kind: a.kind, name: cleanName, happy: Math.floor(a.happy), age: Math.floor(a.age), fed: Math.floor(a.fed), petted: Math.floor(a.petted) };
+      });
     if (animals.length) save.animals = animals;
   }
   if (Array.isArray(body.festivalsDone)) {
@@ -202,7 +208,7 @@ export class FarmStore {
 
   async store(id, save) {
     await this.ready;
-    const tmp = `${this.path(id)}.${process.pid}.tmp`;
+    const tmp = `${this.path(id)}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     await writeFile(tmp, JSON.stringify(save));
     await rename(tmp, this.path(id));
   }

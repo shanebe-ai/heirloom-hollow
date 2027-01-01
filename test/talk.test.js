@@ -115,3 +115,11 @@ test('rate bucket refills over a minute', () => {
   assert.ok(b.take()); assert.ok(b.take()); assert.ok(!b.take());
   t = 30_000; assert.ok(b.take());
 });
+
+test('content filter allows harmless village words and prompt includes character birthday', () => {
+  assert.ok(parseReply(reply({ line: 'Farming is in your blood, and the peacock loves it!', mood: 'happy' }), 'june'));
+  assert.ok(parseReply(reply({ line: 'Up at cockcrow again, what the dickens!', mood: 'neutral' }), 'fennick'));
+  assert.equal(parseReply(reply({ line: 'Bloody hell, go kill it.', mood: 'neutral' }), 'kai'), null);
+  const p = buildPrompt('rosie', 'When is your birthday?', [], { time: '9am', day: 2, season: 'Spring' });
+  assert.match(p.system, /Your birthday is Spring 9\./);
+});

@@ -148,3 +148,17 @@ test('activity counts farms played today and this week, and nothing else in the 
   await writeFile(join(dir, 'accounts.json'), '{}');
   assert.deepEqual(await store.activity(), { today: 1, week: 2, total: 3 });
 });
+
+test('concurrent saves to the same farm do not collide on temp files', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'hh-farms-race-'));
+  const store = new FarmStore(dir);
+  await Promise.all(Array.from({ length: 8 }, (_, i) => {
+    const s = validateSave(newSave());
+    s.coins = 500 + i;
+    return store.store(ID, s);
+  }));
+  const loaded = await store.load(ID);
+  assert.ok(loaded && loaded.coins >= 500 && loaded.coins < 508);
+  const files = await readdir(dir);
+  assert.deepEqual(files, [`${ID}.json`]);
+});

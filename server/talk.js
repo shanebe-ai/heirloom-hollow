@@ -3,14 +3,14 @@
 import { CHARACTERS, WORLD } from './characters.js';
 import { whereIs } from '../shared/schedules.js';
 import { SEASONS, ITEMS } from '../shared/rules.js';
-import { tasteOf, isBirthday, LOVE_INTERESTS } from '../shared/hearts.js';
+import { tasteOf, isBirthday, birthdayText, LOVE_INTERESTS } from '../shared/hearts.js';
 
 const MAX_SAID = 200;
 const MAX_LINE = 240;
 const MAX_HISTORY = 8;
 
 // Kept gentle: a 14 year old plays this. Anything on this list in a reply sends us to a written line.
-const UNSAFE = /\b(kill|murder|suicide|sex|sexy|nude|naked|drugs?|cocaine|heroin|rape|porn|fuck|shit|bitch|cunt|dick|cock|pussy|whore|slut|nazi|blood)\w*/i;
+const UNSAFE = /\b(kill(ing|ed|er|s)?|murder\w*|suicid\w*|sex(y|ual|ing)?|nude|naked|drugs?|cocaine|heroin|rap(e|ed|ing|ist)|porn\w*|fuck\w*|shit\w*|bitch\w*|cunt\w*|dick(s|head)?|cock(s|sucker)?|pussy|whore\w*|slut\w*|nazi\w*|blood(y|bath|shed))\b/i;
 // Breaking character: no talk of being an AI or a model.
 const META = /\b(as an ai|language model|i am an ai|i'm an ai|chatbot|openai|gemini|groq|anthropic|claude|gpt)\b/i;
 
@@ -62,10 +62,12 @@ export function buildPrompt(who, said, history, ctx) {
   const c = CHARACTERS[who];
   const hist = (Array.isArray(history) ? history : []).slice(-MAX_HISTORY)
     .map((h) => `${h.from === 'player' ? 'Farmer' : c.name.split(' ')[0]}: ${clean(h.text, MAX_LINE)}`).join('\n');
+  const bday = birthdayText(who);
   const system = [
     WORLD,
     `You are ${c.name}, who ${c.who}`,
     `How you talk: ${c.voice}`,
+    ...(bday ? [`Your birthday is ${bday}.`] : []),
     `Right now: ${clean(ctx?.time, 40) || 'morning'} on ${clean(ctx?.season, 20) || 'Spring'} day ${Number(ctx?.day) || 1}. ${placeLine(who, ctx)}`,
     standingLine(who, ctx),
     'Rules: stay in character always. Reply with one or two short sentences, under 35 words, spoken out loud by you. No actions in asterisks, no stage directions, no emoji.',

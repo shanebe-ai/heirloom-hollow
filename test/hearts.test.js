@@ -152,11 +152,37 @@ test('saves keep hearts, gifts, scenes and who you are going steady with, and re
   s.gifted = { mira: 3 };
   s.scenesSeen = ['mira2', 'made_up'];
   s.steady = 'mira';
+  s.steadyDeclined = { kai: 5, nobody: 2 };
   const v = validateSave(s);
   assert.deepEqual(v.hearts, { mira: 450 });
   assert.deepEqual(v.talked, { mira: 3 });
   assert.deepEqual(v.scenesSeen, ['mira2']);
   assert.equal(v.steady, 'mira');
+  assert.deepEqual(v.steadyDeclined, { kai: 5 });
   assert.equal(validateSave({ ...s, steady: 'mayor' }).steady, undefined, 'only love interests go steady');
   assert.ok(validateSave(newSave()), 'old saves still load');
+});
+
+test('Milestone 4 items appear in tastes, birthdays are queryable, scenes stay in their places, and Not now cools down after 7 days', async () => {
+  const { birthdayText, seasonBirthdays, dayIndex } = await import('../shared/hearts.js');
+  const allTasted = new Set(Object.values(TASTES).flatMap((t) => [...t.loved, ...t.liked, ...t.disliked]));
+  for (const item of ['tomato', 'corn', 'blueberry', 'melon', 'pumpkin', 'eggplant', 'cranberry', 'yam', 'kale', 'snowpea', 'radish', 'winterrose', 'egg', 'milk', 'blue_ribbon']) {
+    assert.ok(allTasted.has(item), `${item} should appear in villager tastes`);
+  }
+  assert.equal(birthdayText('rosie'), 'Spring 9');
+  assert.deepEqual(seasonBirthdays(0, 9).today, ['rosie']);
+  assert.deepEqual(seasonBirthdays(1, 8).today.sort(), ['pip', 'poppy']);
+  // Location-specific scenes do not fire at farm_* spots.
+  const s = newSave();
+  s.hearts = { theo: 800 };
+  s.scenesSeen = ['theo2', 'theo4', 'theo6'];
+  assert.equal(sceneFor(s, 'theo', 'farm_a'), null);
+  assert.equal(sceneFor(s, 'theo', 'dock_w').id, 'theo8');
+  // Declining with "Not now" cools down for 7 days, then re-offers.
+  s.steadyDeclined = { theo: dayIndex(s) };
+  assert.equal(sceneFor(s, 'theo', 'dock_w'), null);
+  s.day += 6;
+  assert.equal(sceneFor(s, 'theo', 'dock_w'), null);
+  s.day += 1;
+  assert.equal(sceneFor(s, 'theo', 'dock_w').id, 'theo8');
 });

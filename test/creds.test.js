@@ -38,3 +38,16 @@ test('the cred store round trips through its folder', async () => {
   assert.equal(await passwordMatches('pw', back), true);
   assert.equal(CredStore.trusts(back, token), true);
 });
+
+test('concurrent addDevice calls do not collide or drop tokens', async () => {
+  const { mkdtemp } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const store = new CredStore(await mkdtemp(join(tmpdir(), 'hh-creds-race-')));
+  const id = '123e4567-e89b-42d3-a456-426614174009';
+  const cred = await hashPassword('pw');
+  const tokens = Array.from({ length: 5 }, () => newDeviceToken());
+  await Promise.all(tokens.map((t) => store.addDevice(id, cred, t)));
+  const back = await store.load(id);
+  for (const t of tokens) assert.equal(CredStore.trusts(back, t), true);
+});
