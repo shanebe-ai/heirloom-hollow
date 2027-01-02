@@ -5,8 +5,8 @@
 import Phaser from 'phaser';
 import { T, rng, drawTree } from './world';
 import { G, clockLabel } from './state';
-import { refreshHud, info, anyPanelOpen, openPlace, showSummary, openFestival } from './ui';
-import { isFestivalDay } from '../shared/festival.js';
+import { refreshHud, info, anyPanelOpen, openPlace, showSummary, openFestival, openFishing, toast } from './ui';
+import { isFestivalDay, festivalFor } from '../shared/festival.js';
 import { seasonBirthdays } from '../shared/hearts.js';
 import { SEASONS } from '../shared/rules.js';
 import { Walker, NAMES } from './walker';
@@ -209,7 +209,7 @@ export class Town extends Walker {
   readonly where = 'town' as const;
   gates() { return { west: WEST_GATE, east: EAST_GATE }; }
   ground!: TownGround[][];
-  interact: { kind: 'building'; id: string } | { kind: 'fountain' | 'notices' | 'bench' | 'bed' | 'bonsai' } | null = null;
+  interact: { kind: 'building'; id: string } | { kind: 'water'; spot: 'river' | 'dock' } | { kind: 'fountain' | 'notices' | 'bench' | 'bed' | 'bonsai' } | null = null;
   things: { x: number; y: number; w: number; h: number; kind: 'fountain' | 'notices' | 'bench' | 'bed' | 'bonsai' }[] = [];
 
   constructor() { super('town'); }
@@ -287,13 +287,20 @@ export class Town extends Walker {
     this.interact = null;
   }
 
-  /** A tap on a building walks to its door; a tap on the fountain or the board walks up to it. */
+  /** A tap on a building walks to its door; a tap on water fishes; a tap on the fountain or board walks up to it. */
   routeTap(x: number, y: number) {
     this.clearTargets();
     const b = BUILDINGS.find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     if (b) { this.interact = { kind: 'building', id: b.id }; this.walkTo(b.front.x, b.front.y, false); return; }
     const t = this.things.find((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
     if (t) { this.interact = { kind: t.kind }; this.walkTo(x, y, true); return; }
+    if (this.ground[y]?.[x] === 'water') {
+      if (!G.save.rod) { toast('Buy a fishing rod at the General Store to fish the river.'); return; }
+      const spot: 'river' | 'dock' = x >= 20 && x <= 25 && y >= 26 ? 'dock' : 'river';
+      this.interact = { kind: 'water', spot };
+      this.walkTo(x, y, true);
+      return;
+    }
     this.walkTo(x, y, false);
   }
 
@@ -303,6 +310,12 @@ export class Town extends Walker {
     if (door) { this.interact = { kind: 'building', id: door.id }; this.arrivedAt(); return true; }
     const t = this.things.find((q) => ax >= q.x && ax < q.x + q.w && ay >= q.y && ay < q.y + q.h);
     if (t) { this.interact = { kind: t.kind }; this.arrivedAt(); return true; }
+    if (this.ground[ay]?.[ax] === 'water') {
+      if (!G.save.rod) { toast('Buy a fishing rod at the General Store to fish the river.'); return true; }
+      const spot: 'river' | 'dock' = this.ground[me.y]?.[me.x] === 'dock' || (ax >= 20 && ax <= 25 && ay >= 26) ? 'dock' : 'river';
+      openFishing(spot);
+      return true;
+    }
     return false;
   }
 
@@ -313,7 +326,8 @@ export class Town extends Walker {
     if (!it) return false;
     this.interact = null;
     if (it.kind === 'building') { this.playerDir = 'up'; this.stand(this.player, 'up'); openPlace(it.id); return true; }
-    if (it.kind === 'fountain') { if (isFestivalDay(G.save)) openFestival(); else info('The fountain', 'Coins glint at the bottom of the fountain. Someone has wished a lot of wishes. On Spring 14 the Flower Festival sets up right here.'); }
+    if (it.kind === 'water') { openFishing(it.spot); return true; }
+    if (it.kind === 'fountain') { if (isFestivalDay(G.save)) openFestival(); else info('The fountain', 'Coins glint at the bottom of the fountain. Someone has wished a lot of wishes. On day 14 of every season, Hollow Square celebrates right here.'); }
     else if (it.kind === 'notices') info('The noticeboard', this.notices());
     else if (it.kind === 'bench') info('A bench', 'A sun warmed bench. Somebody has carved a heart into the arm.');
     else if (it.kind === 'bed') info('Flower beds', "Rosie's flower beds, every one of them in bloom.");
@@ -321,10 +335,10 @@ export class Town extends Walker {
     return true;
   }
 
-  /** Strings of flags round the square, and flower pots, for the Flower Festival. */
+  /** Strings of flags round the square, flower pots, and winter lanterns on festival days. */
   bunting() {
     const g = this.add.graphics().setDepth(FOUNTAIN.y * T - 4);
-    const cols = [0xf26b9d, 0xffd166, 0x7fc35a, 0x5b7fc4, 0xf08a2c];
+    const cols = festivalFor(G.save.season).colours;
     const cx = (FOUNTAIN.x + 1) * T, cy = (FOUNTAIN.y + 1) * T;
     for (const [ax, ay, bx, by] of [[cx - 6 * T, cy - 3 * T, cx + 6 * T, cy - 3 * T], [cx - 6 * T, cy + 3 * T, cx + 6 * T, cy + 3 * T]]) {
       g.lineStyle(1, 0x4a2826, 1).lineBetween(ax, ay, bx, by);
@@ -336,8 +350,16 @@ export class Town extends Walker {
     for (const [dx, dy] of [[-3, -1], [3, -1], [-3, 2], [3, 2]]) {
       const x = cx + dx * T, y = cy + dy * T;
       const p = this.add.graphics().setDepth(y + 10);
-      p.fillStyle(0xb5784e, 1).fillRect(x - 6, y, 12, 9);
-      for (let k = 0; k < 4; k++) p.fillStyle(cols[k], 1).fillCircle(x - 5 + k * 3.5, y - 2 - (k % 2) * 2, 3);
+      if (G.save.season === 3) {
+        // Warm glowing paper lanterns for Winter's Lantern Eve.
+        p.fillStyle(0x4a2826, 1).fillRect(x - 1, y - 14, 2, 24);
+        p.fillStyle(0xffd166, 0.35).fillCircle(x, y - 12, 14);
+        p.fillStyle(0xf28b3c, 1).fillRoundedRect(x - 6, y - 18, 12, 12, 3);
+        p.fillStyle(0xfff6b0, 1).fillRect(x - 3, y - 15, 6, 6);
+      } else {
+        p.fillStyle(0xb5784e, 1).fillRect(x - 6, y, 12, 9);
+        for (let k = 0; k < 4; k++) p.fillStyle(cols[k % cols.length], 1).fillCircle(x - 5 + k * 3.5, y - 2 - (k % 2) * 2, 3);
+      }
     }
   }
 
@@ -353,7 +375,8 @@ export class Town extends Walker {
       : bd.next.length && bd.nextDay
         ? ` Next birthday: ${fmt(bd.next)} on ${SEASONS[s.season]} ${bd.nextDay}.`
         : '';
-    return `${clockLabel().split('  ')[0]}. ${store} ${rest}${bday} Flower Festival on Spring 14. Lost: one grey cat, answers to Biscuit.`;
+    const fest = festivalFor(s.season);
+    return `${clockLabel().split('  ')[0]}. ${store} ${rest}${bday} ${fest.name} on ${SEASONS[s.season]} 14. Lost: one grey cat, answers to Biscuit.`;
   }
 
   onTile(here: { x: number; y: number }) {

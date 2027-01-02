@@ -382,6 +382,122 @@ export function drawInterior(): HTMLCanvasElement {
   return cv;
 }
 
+/** Expanded farmhouse (after Fennick's extension): double bed, kitchen stove and counter, and a nursery cradle. */
+export const INTERIOR_BIG = {
+  cols: 14, rows: 10,
+  bed: { x: 1, y: 1, w: 2, h: 2 },
+  table: { x: 5, y: 4, w: 2, h: 1 },
+  stove: { x: 5, y: 1, w: 2, h: 1 },
+  counter: { x: 7, y: 1, w: 2, h: 1 },
+  fireplace: { x: 10, y: 0, w: 2, h: 2 },
+  cradle: { x: 11, y: 4, w: 2, h: 2 },
+  plant: { x: 12, y: 8, w: 1, h: 1 },
+  mat: { x: 6, y: 9, w: 2, h: 1 },
+  enter: { x: 6, y: 8 },
+  spouseSpot: { x: 8, y: 4 },
+};
+
+/** Expanded farmhouse interior: cosy bedroom, brick kitchen with stove and copper pot, and sunlit nursery. */
+export function drawInteriorBig(): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  const W = INTERIOR_BIG.cols, H = INTERIOR_BIG.rows;
+  cv.width = W * T; cv.height = H * T;
+  const c = cv.getContext('2d')!;
+  const r = rng(19);
+  for (let y = 0; y < H * T; y += 16) {
+    px(c, 0, y, W * T, 16, (y / 16) % 2 ? '#b98a5e' : '#c2956a');
+    px(c, 0, y + 14, W * T, 2, '#9a6b48');
+    for (let k = 0; k < 10; k++) px(c, Math.floor(r() * (W * T - 20)), y + 3 + Math.floor(r() * 9), 8 + Math.floor(r() * 14), 1, '#a87c50');
+  }
+  for (let x = 0; x < W * T; x += 80) px(c, x, 0, 2, H * T, '#9a6b48');
+  // Top wall & beam.
+  px(c, 0, 0, W * T, T + 6, '#f6e6c6');
+  px(c, 0, 0, W * T, 8, '#9a6b48');
+  px(c, 0, T + 2, W * T, 4, OUT);
+  // Two sunny windows.
+  for (const wx of [3 * T + 8, 8 * T + 12]) {
+    px(c, wx, 6, 34, 30, OUT); px(c, wx + 2, 8, 30, 26, '#9fd8f0');
+    px(c, wx + 16, 8, 2, 26, OUT); px(c, wx + 2, 20, 30, 2, OUT);
+    px(c, wx + 4, 10, 8, 5, '#e9f8ff');
+  }
+  // Fireplace top-right.
+  const fx = INTERIOR_BIG.fireplace.x * T, fy = INTERIOR_BIG.fireplace.y * T;
+  px(c, fx - 2, fy, 68, 66, OUT);
+  px(c, fx, fy + 2, 64, 62, '#b36a5a');
+  for (let by = fy + 6; by < fy + 60; by += 8) for (let bx = fx + 4; bx < fx + 60; bx += 14) px(c, bx, by, 10, 2, '#9a5546');
+  px(c, fx + 14, fy + 26, 36, 38, OUT); px(c, fx + 17, fy + 29, 30, 35, '#2e1a14');
+  px(c, fx + 24, fy + 50, 16, 6, '#6e452c');
+  for (const [ox, oy, col] of [[26, 44, '#f26b3c'], [33, 40, '#f78c3c'], [29, 48, '#ffd166'], [37, 47, '#f26b3c']] as const)
+    px(c, fx + ox, fy + oy, 6, 10, col);
+  px(c, fx - 4, fy + 62, 72, 5, '#9a6b48');
+  // Double bed with patchwork quilt (left).
+  const bx = INTERIOR_BIG.bed.x * T, by = INTERIOR_BIG.bed.y * T;
+  px(c, bx - 4, by - 4, 6, 70, OUT); px(c, bx - 3, by - 3, 4, 68, '#9a6b48');
+  px(c, bx, by, 64, 64, OUT); px(c, bx + 2, by + 2, 60, 60, '#fff6e6');
+  px(c, bx + 6, by + 5, 24, 14, '#ffffff'); px(c, bx + 34, by + 5, 24, 14, '#ffffff');
+  const quilt = ['#f7a8c4', '#ffd166', '#9fd8f0', '#f26b5b', '#c9b6f2', '#9be07a'];
+  let qi = 0;
+  for (let qy = 0; qy < 3; qy++) for (let qx = 0; qx < 4; qx++)
+    px(c, bx + 4 + qx * 14, by + 24 + qy * 12, 13, 11, quilt[qi++ % quilt.length]);
+  px(c, bx + 2, by + 58, 60, 4, '#e0857a');
+  // Kitchen stove (iron range + simmering soup pot) and prep counter.
+  const sx = INTERIOR_BIG.stove.x * T, sy = INTERIOR_BIG.stove.y * T;
+  px(c, sx + 2, sy + 2, 60, 30, OUT); px(c, sx + 4, sy + 4, 56, 26, '#5c5860');
+  px(c, sx + 6, sy + 6, 52, 8, '#3f3c42');
+  // Simmering copper pot + warm oven glow.
+  px(c, sx + 12, sy + 4, 16, 12, OUT); px(c, sx + 14, sy + 6, 12, 8, '#c96a4a'); px(c, sx + 16, sy + 6, 8, 2, '#ffd166');
+  px(c, sx + 38, sy + 7, 14, 6, '#2a262c');
+  px(c, sx + 14, sy + 18, 36, 10, OUT); px(c, sx + 16, sy + 20, 32, 6, '#f26b3c');
+  const cx = INTERIOR_BIG.counter.x * T, cy = INTERIOR_BIG.counter.y * T;
+  px(c, cx + 2, cy + 4, 60, 28, OUT); px(c, cx + 4, cy + 6, 56, 24, '#b5784e');
+  px(c, cx + 4, cy + 6, 56, 8, '#e2bd86');
+  px(c, cx + 12, cy + 7, 16, 6, '#fff6e6'); px(c, cx + 38, cy + 6, 12, 7, '#7fae7a');
+  // Main rug.
+  const rx = 4 * T, ry = 4 * T;
+  px(c, rx, ry, 144, 104, '#b85d55');
+  px(c, rx + 6, ry + 6, 132, 92, '#e2bd86');
+  px(c, rx + 12, ry + 12, 120, 80, '#7fae7a');
+  px(c, rx + 18, ry + 18, 108, 68, '#fff6e6');
+  // Dining table.
+  const tx = INTERIOR_BIG.table.x * T, ty = INTERIOR_BIG.table.y * T;
+  px(c, tx + 2, ty + 4, 60, 26, OUT); px(c, tx + 4, ty + 6, 56, 22, '#b5784e');
+  px(c, tx + 26, ty + 6, 12, 22, '#fff6e6'); px(c, tx + 29, ty + 10, 6, 8, '#7fae7a');
+  px(c, tx + 28, ty + 6, 3, 4, '#f26b5b'); px(c, tx + 32, ty + 5, 3, 4, '#ffd166');
+  // Nursery rug & wooden cradle (right side).
+  const nx = INTERIOR_BIG.cradle.x * T, ny = INTERIOR_BIG.cradle.y * T;
+  px(c, nx - 12, ny - 8, 88, 80, '#f7e3a8');
+  px(c, nx - 6, ny - 2, 76, 68, '#f7a8c4');
+  px(c, nx, ny + 4, 64, 56, '#fff6e6');
+  // Wooden cradle.
+  px(c, nx + 6, ny + 8, 52, 46, OUT); px(c, nx + 8, ny + 10, 48, 42, '#cf9466');
+  px(c, nx + 12, ny + 14, 40, 34, '#fff6e6');
+  px(c, nx + 12, ny + 28, 40, 20, '#9fd8f0');
+  px(c, nx + 12, ny + 28, 40, 4, '#f7a8c4');
+  // Corner plant.
+  const plx = INTERIOR_BIG.plant.x * T, ply = INTERIOR_BIG.plant.y * T;
+  px(c, plx + 8, ply + 18, 16, 12, OUT); px(c, plx + 10, ply + 20, 12, 8, '#c96a4a');
+  for (let i = 0; i < 6; i++) px(c, plx + 6 + i * 4, ply + 8 + (i % 2) * 4, 4, 10, i % 2 ? LEAF : LEAF_LIGHT);
+  // Door mat.
+  const mx = INTERIOR_BIG.mat.x * T, my = INTERIOR_BIG.mat.y * T;
+  px(c, mx + 2, my + 4, 60, 26, '#8a5a3c');
+  px(c, mx + 6, my + 8, 52, 18, '#a87c50');
+  px(c, mx + 10, my + 12, 44, 10, '#c2956a');
+  return cv;
+}
+
+/** A tiny swaddled baby peeking out of the nursery cradle. */
+export function drawBaby(): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = 32; cv.height = 32;
+  const c = cv.getContext('2d')!;
+  px(c, 9, 6, 14, 14, OUT); px(c, 11, 8, 10, 10, '#f7d2b4');
+  px(c, 11, 7, 10, 3, '#8a5a3c');
+  px(c, 13, 12, 2, 2, OUT); px(c, 17, 12, 2, 2, OUT);
+  px(c, 12, 15, 2, 1, '#f7a8c4'); px(c, 18, 15, 2, 1, '#f7a8c4');
+  px(c, 8, 19, 16, 10, OUT); px(c, 10, 20, 12, 8, '#ffd166');
+  return cv;
+}
+
 /** The wooden shipping box that stands by the farmhouse. */
 export function drawShippingBox(): HTMLCanvasElement {
   const cv = document.createElement('canvas');

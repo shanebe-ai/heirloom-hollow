@@ -49,6 +49,14 @@ Live at http://37.27.80.77:3005
 * Fennick at the smithy builds a coop, a barn and a scarecrow. June sells chicks, calves and hay. Animals wander their pens; tap one to feed hay and pet it. Fed and happy, hens lay eggs and cows give milk each morning. In summer they graze for themselves
 * The Flower Festival on Spring 14, 10am to 4pm (`shared/festival.js`): the shops shut, everyone gathers round the fountain under bunting, the Mayor judges a three flower contest by code (rarity, plus variety), and from 3pm you can ask someone to dance, which takes four hearts or going steady
 
+**Family (Milestone 5)**
+* Fennick at the smithy builds a farmhouse extension (5000 coins) that adds a kitchen with a stove and a sunlit nursery with a wooden cradle
+* Cooking at the farmhouse stove (`shared/cooking.js`): ten seasonal recipes made from crops, eggs, milk, honey and fish. Eat them from your bag for energy, ship them, share them at Lantern Eve, or give them as gifts
+* Fishing (`shared/fishing.js`): buy a fishing rod at the General Store (500 coins) and cast at the farm pond, the Hollow River, or the town dock. Six seasonal fish (minnow, perch, sunfish, trout, carp and pike) caught with a cast and reel timing bar
+* Proposal, wedding and married life (`shared/family.js`): at ten hearts with the person you are going steady with and the farmhouse extended, buy a silver band at the smithy (1000 coins) and propose. Three days later the valley gathers in Hollow Square for the wedding, your spouse moves into the farmhouse, keeps their own schedule, and helps out on the farm some mornings
+* A baby in the nursery: fourteen married days after moving in together with the extended farmhouse, you welcome and name a baby, who sleeps in the cradle and can be rocked and cuddled each day
+* A festival every season on day 14, 10am to 4pm (`shared/festival.js`): the Flower Festival in spring, the River Regatta fishing weigh in in summer, the Harvest Fair three item basket in autumn, and the Lantern Eve community feast in winter, each with a 3pm dance
+
 See [PLAYER_GUIDE.md](PLAYER_GUIDE.md) for how to play.
 
 ## The townsfolk's voices
@@ -89,7 +97,5 @@ Server 1 checks GitHub every minute (`scripts/autodeploy.sh`, run from root's cr
 2. **Hollow Square.** The town, its shops and hours, 24 townsfolk with schedules and AI voices, June's ranch, logging in by name and password. *Done.*
 3. **Hearts.** Daily chats, gifts by taste, birthdays, 51 hand written scenes, going steady and a first kiss. *Done.*
 4. **Seasons.** Sixteen crops, weather, a coop, a barn and animals, and the Flower Festival. *Done.*
-5. **Family.** A proposal and a wedding in the square, a spouse who moves in, a bigger house with a kitchen and a nursery, and a baby. Cooking, fishing, and a festival every season.
+5. **Family.** A proposal and a wedding in the square, a spouse who moves in, a bigger house with a kitchen and a nursery, and a baby. Cooking, fishing, and a festival every season. *Done.*
 6. **Heirloom.** The years pass, the child grows up, and the farm passes to them as the next player, with the friendships and keepsakes that carry over.
-
-On hold after Milestone 4, waiting to see how players take to it.

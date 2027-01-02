@@ -1,10 +1,10 @@
 // Heirloom Hollow: walk Hazel's farm on a phone, work the field, meet the
 // townsfolk, sleep in the farmhouse, and walk east into Hollow Square.
 import Phaser from 'phaser';
-import { T, COLS, ROWS, layout, drawCoop, drawBarn, drawScarecrow, drawGround, drawHouse, drawTree, drawFence, drawSign, drawSoil, drawFertiliser, drawCrop, drawDeadPlant, drawShippingBox, Farm } from './world';
+import { T, COLS, ROWS, layout, INTERIOR, INTERIOR_BIG, drawCoop, drawBarn, drawScarecrow, drawGround, drawHouse, drawTree, drawFence, drawSign, drawSoil, drawFertiliser, drawCrop, drawDeadPlant, drawShippingBox, Farm } from './world';
 import { G, loadGame, startAutosave, tileAt, tileKey, markStep, guideActive } from './state';
-import { initUI, refreshHud, openShip, showSummary, toast, info, anyPanelOpen } from './ui';
-import { ENERGY_COSTS, CROPS, ITEMS, cropStage, isRipe, harvestTile, plantSeed } from '../shared/rules.js';
+import { initUI, refreshHud, openShip, showSummary, toast, info, anyPanelOpen, openFishing, checkFamilyEvents, openAnimal } from './ui';
+import { ENERGY_COSTS, CROPS, ITEMS, ANIMALS, cropStage, isRipe, harvestTile, plantSeed } from '../shared/rules.js';
 import { canCapacity, ENTRY_ROW } from '../shared/town.js';
 import { play } from './sound';
 import { House } from './house';
@@ -12,8 +12,6 @@ import { House } from './house';
 import { Walker, ALL_SHEETS, DIRS, type Dir } from './walker';
 import { Town } from './town';
 import { Ranch, drawCow, drawHen } from './ranch';
-import { openAnimal } from './ui';
-import { ANIMALS } from '../shared/rules.js';
 
 interface Beast { img: Phaser.GameObjects.Image; id: string; kind: string; next: number }
 
@@ -46,7 +44,7 @@ class Farmyard extends Walker {
   bramble!: Phaser.GameObjects.Sprite;
   tileGroup!: Phaser.GameObjects.Group;
   pendingTile: { x: number; y: number } | null = null;
-  interactTarget: 'sign' | 'ship' | 'coop' | 'barn' | 'scarecrow' | null = null;
+  interactTarget: 'sign' | 'ship' | 'coop' | 'barn' | 'scarecrow' | 'pond' | null = null;
   beasts: Beast[] = [];
   animalTarget: string | null = null;
 
@@ -159,14 +157,21 @@ class Farmyard extends Walker {
     this.finishSetup();
     if (!guideActive()) setTimeout(() => { document.getElementById('hint')!.style.opacity = '0'; }, 6000);
     refreshHud();
+    const runFamily = () => {
+      if ((G.save.weddingPending && G.save.engaged) || (G.save.babyPending && G.save.spouse && !G.save.child)) {
+        checkFamilyEvents(() => this.syncPeople(false));
+      }
+    };
     if (G.pendingSummary) {
       const summary = G.pendingSummary;
       G.pendingSummary = null;
-      void showSummary(summary);
+      void showSummary(summary).then(runFamily);
+    } else {
+      runFamily();
     }
   }
 
-  /** Work out what a tap on a tile means: the sign, the box, a tool job, or just walking there. */
+  /** Work out what a tap on a tile means: the sign, the box, the pond, a tool job, or just walking there. */
   routeTap(x: number, y: number) {
     this.clearTargets();
     const f = this.farm;
@@ -178,6 +183,10 @@ class Farmyard extends Walker {
       if (b[k] && x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + l.h) { this.interactTarget = k; this.walkTo(x, y, true); return; }
     }
     if (b.scarecrow && x === f.scarecrow.x && y === f.scarecrow.y) { this.interactTarget = 'scarecrow'; this.walkTo(x, y, true); return; }
+    if (f.ground[y]?.[x] === 'water' && G.selectedTool !== 'can') {
+      if (G.save.rod) { this.interactTarget = 'pond'; this.walkTo(x, y, true); return; }
+      if (G.selectedTool === 'hand') { toast('Buy a fishing rod at the General Store to fish in the pond.'); return; }
+    }
     if (this.toolApplies(x, y)) { this.pendingTile = { x, y }; this.walkTo(x, y, true); return; }
     this.walkTo(x, y, false);
   }
@@ -195,6 +204,7 @@ class Farmyard extends Walker {
       if (b[k] && ax >= l.x && ax < l.x + l.w && ay >= l.y && ay < l.y + l.h) { this.interactTarget = k; this.arrivedAt(); return true; }
     }
     if (b.scarecrow && ax === f.scarecrow.x && ay === f.scarecrow.y) { this.interactTarget = 'scarecrow'; this.arrivedAt(); return true; }
+    if (f.ground[ay]?.[ax] === 'water' && G.selectedTool !== 'can' && G.save.rod) { openFishing('pond'); return true; }
     if (this.toolApplies(ax, ay)) { this.applyTool(ax, ay); return true; }
     const me = this.tileOf(this.player);
     if (this.toolApplies(me.x, me.y)) { this.applyTool(me.x, me.y); return true; }
@@ -212,6 +222,7 @@ class Farmyard extends Walker {
         const who = (G.save.animals ?? []).filter((a) => a.kind === (target === 'coop' ? 'hen' : 'cow')).map((a) => a.name);
         info(target === 'coop' ? 'The coop' : 'The barn', who.length ? `Home to ${who.join(', ')}. Tap an animal to feed or pet them. Hay comes from June's ranch.` : "Empty and smelling of new wood. June sells young animals at her ranch, east of town.");
       } else if (target === 'scarecrow') info('The scarecrow', "Wearing Hazel's old hat. Storms will not flatten your crops while it stands.");
+      else if (target === 'pond') openFishing('pond');
       else openShip();
       return true;
     }
@@ -234,7 +245,7 @@ class Farmyard extends Walker {
   onTile(here: { x: number; y: number }) {
     G.save.player = { x: here.x, y: here.y, scene: 'farm' };
     const door = this.farm.house.door;
-    if (here.x === door.x && here.y === door.y) { this.goTo('house', { x: 4, y: 6 }); return true; }
+    if (here.x === door.x && here.y === door.y) { this.goTo('house', G.save.buildings?.house2 ? INTERIOR_BIG.enter : INTERIOR.enter); return true; }
     if (here.x === COLS - 1) { this.goTo('town', { x: 1, y: ENTRY_ROW }); return true; }
     return false;
   }

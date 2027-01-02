@@ -5,8 +5,9 @@
 import Phaser from 'phaser';
 import { T } from './world';
 import { G, saveGame, sleepNight, farmerKey, farmerPack, GAME_MIN_PER_MS, clockLabel } from './state';
-import { anyPanelOpen, closePanels, fade, openStall, toast, openGiftPicker, selectTool } from './ui';
-import { heartsOf, talkedTo, giveGift, canGift, isBirthday, dayIndex, LOVE_INTERESTS } from '../shared/hearts.js';
+import { anyPanelOpen, closePanels, fade, openStall, toast, openGiftPicker, selectTool, refreshHud } from './ui';
+import { heartsOf, talkedTo, giveGift, canGift, isBirthday, dayIndex } from '../shared/hearts.js';
+import { propose } from '../shared/family.js';
 import { sceneFor, type Scene, type SceneLine } from '../shared/scenes.js';
 import { play } from './sound';
 import { SEASONS, DAY_END, TIRED_BELOW } from '../shared/rules.js';
@@ -52,11 +53,58 @@ export interface Person {
 
 type Memory = Record<string, { from: string; text: string }[]>;
 
-/** The live outdoor scene, for the chat box handlers wired once on the page. */
-let active: Walker | null = null;
+export interface TalkTarget {
+  key: string;
+  name: string;
+}
+
+export interface TalkHost {
+  chatWith: TalkTarget | null;
+  waiting: boolean;
+  inScene: boolean;
+  closeTalk(force?: boolean): void;
+  gift(who: TalkTarget, item: string): Promise<void>;
+  ask(who: TalkTarget, said: string, gift?: string, birthday?: boolean): Promise<void>;
+  proposeTo?(who: TalkTarget): Promise<void>;
+  sceneStep?(): void;
+  sceneChoose?(yes: boolean): void;
+}
+
+/** The live scene owning the chat box, for DOM handlers wired once on the page. */
+let active: TalkHost | null = null;
 let domWired = false;
 
-export abstract class Walker extends Phaser.Scene {
+export function setActiveTalkHost(host: TalkHost) { active = host; }
+export function clearActiveTalkHost(host: TalkHost) { if (active === host) active = null; }
+
+export function wireTalkDom() {
+  if (domWired) return;
+  domWired = true;
+  document.getElementById('talk')!.addEventListener('pointerdown', (e) => e.stopPropagation());
+  document.getElementById('bye')!.addEventListener('click', () => active?.closeTalk());
+  document.getElementById('giftBtn')!.addEventListener('click', () => {
+    const who = active?.chatWith;
+    if (!who || active!.waiting || active!.inScene) return;
+    if (!canGift(G.save, who.key)) { toast(`You have already given ${who.name} something today.`); return; }
+    openGiftPicker(who.name, (item) => void active?.gift(who, item));
+  });
+  document.getElementById('proposeBtn')!.addEventListener('click', () => {
+    const who = active?.chatWith;
+    if (!who || active!.waiting || active!.inScene) return;
+    void active?.proposeTo?.(who);
+  });
+  document.getElementById('sceneNext')!.addEventListener('click', () => active?.sceneStep?.());
+  document.getElementById('sceneYes')!.addEventListener('click', () => active?.sceneChoose?.(true));
+  document.getElementById('sceneNo')!.addEventListener('click', () => active?.sceneChoose?.(false));
+  document.getElementById('say')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('said') as HTMLInputElement;
+    const text = input.value.trim();
+    if (text && active?.chatWith && !active.waiting) { input.value = ''; void active.ask(active.chatWith, text); }
+  });
+}
+
+export abstract class Walker extends Phaser.Scene implements TalkHost {
   abstract readonly where: 'farm' | 'town' | 'ranch';
   /** Where people walk in and out of this map, towards the maps west and east of it. */
   abstract gates(): { west?: Pt; east?: Pt };
@@ -153,28 +201,10 @@ export abstract class Walker extends Phaser.Scene {
       this.scale.off('resize', onResize);
       document.removeEventListener('hh-chat', onChat);
       document.removeEventListener('hh-close-talk', onCloseTalk);
+      clearActiveTalkHost(this);
     });
-    active = this;
-    if (!domWired) {
-      domWired = true;
-      document.getElementById('talk')!.addEventListener('pointerdown', (e) => e.stopPropagation());
-      document.getElementById('bye')!.addEventListener('click', () => active?.closeTalk());
-      document.getElementById('giftBtn')!.addEventListener('click', () => {
-        const who = active?.chatWith;
-        if (!who || active!.waiting || active!.inScene) return;
-        if (!canGift(G.save, who.key)) { toast(`You have already given ${who.name} something today.`); return; }
-        openGiftPicker(who.name, (item) => void active?.gift(who, item));
-      });
-      document.getElementById('sceneNext')!.addEventListener('click', () => active?.sceneStep());
-      document.getElementById('sceneYes')!.addEventListener('click', () => active?.sceneChoose(true));
-      document.getElementById('sceneNo')!.addEventListener('click', () => active?.sceneChoose(false));
-      document.getElementById('say')!.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const input = document.getElementById('said') as HTMLInputElement;
-        const text = input.value.trim();
-        if (text && active?.chatWith && !active.waiting) { input.value = ''; void active.ask(active.chatWith, text); }
-      });
-    }
+    wireTalkDom();
+    setActiveTalkHost(this);
   }
 
   /** Roughly 10 tiles across on a phone, more on a bigger screen. */
@@ -426,8 +456,12 @@ export abstract class Walker extends Phaser.Scene {
   // ---- The townsfolk on their schedules ----
 
   /** The tile where someone enters or leaves this scene, given where they come from or go. */
-  gateFor(other: 'farm' | 'town' | 'ranch' | 'home', who: string): Pt {
-    let dest = other;
+  gateFor(other: 'farm' | 'town' | 'ranch' | 'home' | 'house', who: string): Pt {
+    let dest: 'farm' | 'town' | 'ranch' | 'home' | 'house' = other;
+    if (dest === 'house') {
+      if (this.where === 'farm') return { x: 5, y: 6 };
+      dest = 'farm';
+    }
     if (dest === 'home') {
       dest = homeScene(who);
       if (dest === this.where) return BUILDING[homeOf(who)].front;
@@ -455,13 +489,13 @@ export abstract class Walker extends Phaser.Scene {
     this.lastSync = this.time.now;
     const s = G.save;
     for (const key of PEOPLE) {
-      const w = whereIs(key, s.minutes, s.day, s.season, s.year, s.steady ?? '', s.weather ?? '')!;
+      const w = whereIs(key, s.minutes, s.day, s.season, s.year, s.steady ?? '', s.weather ?? '', s.spouse ?? '')!;
       const here = w.scene === this.where;
       let p = this.people.find((q) => q.key === key);
       if (here && (!p || p.leaving)) {
         if (p) { p.leaving = false; } else {
           // Arriving: at the spot when the scene opens, otherwise in through a gate or their door.
-          const before = whereIs(key, s.minutes - 30, s.day, s.season, s.year, s.steady ?? '', s.weather ?? '')!;
+          const before = whereIs(key, s.minutes - 30, s.day, s.season, s.year, s.steady ?? '', s.weather ?? '', s.spouse ?? '')!;
           const start = initial ? this.spotTile(w.at, key) : this.gateFor(before.scene, key);
           p = this.spawn(key, start);
         }
@@ -554,6 +588,7 @@ export abstract class Walker extends Phaser.Scene {
       line.textContent = Phaser.Utils.Array.GetRandom(BRAMBLE_LINES);
       line.classList.remove('waiting');
       form.classList.add('hidden'); // foxes don't chat
+      this.updateProposeBtn();
     } else {
       this.chatWith = who;
       img.removeAttribute('style');
@@ -561,6 +596,7 @@ export abstract class Walker extends Phaser.Scene {
       box.querySelector('.who')!.textContent = who.name;
       form.classList.remove('hidden');
       this.drawHearts(who.key);
+      this.updateProposeBtn(who.key);
       // They stop, turn to face you, and wait while you talk.
       who.held = true;
       who.path = [];
@@ -580,12 +616,36 @@ export abstract class Walker extends Phaser.Scene {
     box.classList.add('open');
   }
 
+  /** Show the Propose button only for the farmer's steady partner before engagement or marriage. */
+  updateProposeBtn(key?: string) {
+    const btn = document.getElementById('proposeBtn');
+    if (!btn) return;
+    const show = !!key && G.save.steady === key && !G.save.spouse && !G.save.engaged;
+    btn.classList.toggle('hidden', !show);
+  }
+
+  /** Offer the silver band to the person you are going steady with. */
+  async proposeTo(target: TalkTarget) {
+    const who = this.people.find((p) => p.key === target.key);
+    const r = propose(G.save, target.key);
+    if (!r.ok) { toast(r.msg); return; }
+    this.updateProposeBtn();
+    document.getElementById('talk')!.classList.add('open');
+    this.talking = true;
+    play('kiss');
+    if (who) this.fxHearts(who.sprite.x, who.sprite.y - 44, 8);
+    toast(r.msg);
+    refreshHud();
+    void saveGame();
+    await this.ask(target, '', 'ring');
+  }
+
   /** The row of hearts under a name: filled for each whole heart. */
   drawHearts(key: string) {
     const el = document.querySelector('#talk .hearts')!;
     const h = heartsOf(G.save, key);
     el.textContent = '♥'.repeat(h) + '♡'.repeat(10 - h);
-    el.classList.toggle('steady', G.save.steady === key);
+    el.classList.toggle('steady', G.save.steady === key || G.save.spouse === key);
   }
 
   /** A heart level up: a floating heart over them, a sound, and a word. */
@@ -597,16 +657,21 @@ export abstract class Walker extends Phaser.Scene {
   }
 
   /** Give something from the bag. Code decides the points; the AI reacts in voice. */
-  async gift(who: Person, item: string) {
-    const r = giveGift(G.save, who.key, item);
+  async gift(target: TalkTarget, item: string) {
+    if (item === 'ring') { await this.proposeTo(target); return; }
+    const who = this.people.find((p) => p.key === target.key);
+    const r = giveGift(G.save, target.key, item);
     if (!r.ok) { toast(r.msg ?? 'Not now.'); return; }
     document.getElementById('talk')!.classList.add('open');
     this.talking = true;
-    if (r.taste === 'loved' || r.taste === 'liked') { this.fxHearts(who.sprite.x, who.sprite.y - 44, r.taste === 'loved' ? 4 : 2); play('heart'); }
-    if (r.gained && r.gained > 0) this.heartUp(who);
-    this.drawHearts(who.key);
+    if (r.taste === 'loved' || r.taste === 'liked') {
+      if (who) this.fxHearts(who.sprite.x, who.sprite.y - 44, r.taste === 'loved' ? 4 : 2);
+      play('heart');
+    }
+    if (r.gained && r.gained > 0 && who) this.heartUp(who);
+    this.drawHearts(target.key);
     void saveGame();
-    await this.ask(who, '', item, r.birthday === true);
+    await this.ask(target, '', item, r.birthday === true);
   }
 
   // ---- Heart scenes ----
@@ -683,6 +748,7 @@ export abstract class Walker extends Phaser.Scene {
     this.heartScene = null;
     document.getElementById('sceneBar')!.classList.add('hidden');
     document.getElementById('say')!.classList.remove('hidden');
+    this.updateProposeBtn(sc.who.key);
     void saveGame();
     void this.ask(sc.who, '');
   }
@@ -735,12 +801,12 @@ export abstract class Walker extends Phaser.Scene {
   }
 
   /** One exchange with the server: greet them when `said` is empty, otherwise say it. */
-  async ask(who: Person, said: string, gift?: string, birthday = false) {
+  async ask(who: TalkTarget, said: string, gift?: string, birthday = false) {
     const box = document.getElementById('talk')!;
     const line = box.querySelector('.line')!;
     const img = box.querySelector('img')!;
     this.waiting = true;
-    line.textContent = said ? `You: ${said}` : gift ? '...' : '...';
+    line.textContent = said ? `You: ${said}` : '...';
     line.classList.add('waiting');
     const history = this.memory[who.key] ?? [];
     const s = G.save;
@@ -753,20 +819,21 @@ export abstract class Walker extends Phaser.Scene {
           who: who.key, said, history,
           context: {
             time: clockLabel().replace(/^\S+ \d+\s+/, ''), season: SEASONS[s.season], day: s.day, year: s.year, minutes: Math.floor(s.minutes),
-            hearts: heartsOf(s, who.key), steady: s.steady === who.key, weather: s.weather ?? '', gift, birthday: birthday || (gift ? isBirthday(s, who.key) : false),
+            hearts: heartsOf(s, who.key), steady: s.steady === who.key, spouse: s.spouse === who.key, engaged: s.engaged === who.key,
+            childName: s.child?.name ?? '', weather: s.weather ?? '', gift, birthday: birthday || (gift ? isBirthday(s, who.key) : false),
           },
         }),
       });
       if (res.ok) reply = await res.json();
     } catch { /* offline: a written line it is */ }
     this.waiting = false;
-    if (this.chatWith !== who) return; // they closed the chat while we waited
+    if (this.chatWith?.key !== who.key) return; // they closed the chat while we waited
     line.classList.remove('waiting');
     line.textContent = reply.line;
     img.src = `assets/portraits/${who.key}_${reply.mood || 'neutral'}.png`;
     const mem = [...history];
     if (said) mem.push({ from: 'player', text: said });
-    if (gift) mem.push({ from: 'player', text: `(gave a gift: ${gift.replace('_', ' ')})` });
+    if (gift) mem.push({ from: 'player', text: gift === 'ring' ? '(proposed with a silver band)' : `(gave a gift: ${gift.replace('_', ' ')})` });
     mem.push({ from: who.key, text: reply.line });
     this.memory[who.key] = mem.slice(-8);
     // The memory lives in the save, so it follows the farm code to any device.
@@ -785,6 +852,7 @@ export abstract class Walker extends Phaser.Scene {
     this.talking = false;
     const who = this.chatWith;
     this.chatWith = null;
+    this.updateProposeBtn();
     if (who) {
       who.held = false;
       if (who.sprite.active) who.path = this.findPath(this.tileOf(who.sprite), who.goal, false);

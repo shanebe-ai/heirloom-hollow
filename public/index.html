@@ -79,6 +79,12 @@
       border: 3px solid var(--ink); border-radius: 8px; padding: 0 12px; }
     #say.hidden { display: none; }
     #say #giftBtn { background: #f26b9d; }
+    #say #proposeBtn { background: #e0405a; }
+    #say .hidden { display: none; }
+    #fishBar { height: 22px; background: #bfe9f7; border: 3px solid var(--ink); border-radius: 10px; position: relative; margin: 10px 0; overflow: hidden; }
+    #fishBob { position: absolute; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #e8483f; border: 2px solid var(--ink); left: 48%; transition: transform .15s; }
+    #fishBob.bite { background: #ffd166; transform: scale(1.35); }
+    #weddingFace { width: 96px; height: 96px; image-rendering: pixelated; background: #f7dcc0; border: 3px solid var(--ink); border-radius: 10px; display: block; margin: 0 auto 8px; }
     #talk .hearts { color: #f26b9d; font-size: 15px; letter-spacing: 1px; margin: -2px 0 4px; }
     #talk .hearts.steady { color: #e0405a; }
     #sceneBar { display: flex; gap: 8px; margin-top: 8px; }
@@ -191,6 +197,7 @@
         <input id="said" maxlength="200" placeholder="Say something..." enterkeyhint="send">
         <button type="submit">Say</button>
         <button type="button" id="giftBtn">Gift</button>
+        <button type="button" id="proposeBtn" class="hidden">Propose</button>
       </form>
     </div>
   </div>
@@ -236,10 +243,38 @@
   </div>
   <div class="panel" id="festivalPanel">
     <button class="x" data-close aria-label="Close">×</button>
-    <h2>The Flower Festival</h2>
+    <h2 id="festivalTitle">The Flower Festival</h2>
     <p class="note" id="festivalNote"></p>
     <p class="note" id="festivalPicked"></p>
     <div id="festivalList"></div>
+  </div>
+  <div class="panel" id="cookPanel">
+    <button class="x" data-close aria-label="Close">×</button>
+    <h2>Farmhouse Kitchen</h2>
+    <p class="note">Cook home meals from your crops, eggs, milk, honey and fish. Eat them from your bag, ship them, or give them as gifts.</p>
+    <div id="cookList"></div>
+  </div>
+  <div class="panel" id="fishPanel">
+    <button class="x" data-close aria-label="Close">×</button>
+    <h2 id="fishTitle">Fishing</h2>
+    <p class="note" id="fishNote"></p>
+    <div id="fishBar"><div id="fishBob"></div></div>
+    <div class="bigrow"><button class="pbtn soft" id="fishAct">Cast line</button></div>
+  </div>
+  <div class="panel" id="weddingPanel">
+    <h2>Wedding in Hollow Square</h2>
+    <img id="weddingFace" alt="">
+    <p class="note" id="weddingSpeaker" style="font-weight:700;text-align:center;opacity:1;"></p>
+    <p class="note" id="weddingLine" style="opacity:1;text-align:center;font-size:17px;"></p>
+    <div class="bigrow"><button class="pbtn soft" id="weddingNext">Next</button></div>
+  </div>
+  <div class="panel" id="babyPanel">
+    <h2>A new arrival</h2>
+    <p class="note" id="babyNote">Doctor Ines smiles from the doorway. Your little one is safe and sound in the nursery cradle. What will you name them?</p>
+    <label class="flabel" for="babyName">Baby's name</label>
+    <input class="tin" id="babyName" maxlength="16" autocomplete="off" value="Pippin">
+    <p class="note" id="babyMsg"></p>
+    <div class="bigrow"><button class="pbtn soft" id="babySave">Welcome home</button></div>
   </div>
   <div class="panel" id="friendsPanel">
     <button class="x" data-close aria-label="Close">×</button>

@@ -59,13 +59,20 @@ Tomatoes, blueberries, cranberries and snow peas keep giving after the first pic
 
 **Look after them.** Tap an animal on the farm to feed it a bale of hay and give it a good scratch. One of each a day. A fed, happy hen lays an egg every morning; a fed, happy cow gives milk. Skip a day and they give nothing and sulk a little. In summer they graze for themselves, which is very generous of summer.
 
-## The Flower Festival
+## Seasonal festivals
 
-Spring 14, 10am to 4pm, around the fountain. The shops close, the bunting goes up and the whole valley turns out.
+Day 14 of every season, 10am to 4pm, around the fountain. The shops close, the bunting goes up, and the whole valley turns out. Each season has its own event, plus the 3pm dance (ask someone with four hearts or more, or your spouse).
 
-**The contest.** Tap the fountain to enter three flowers from your bag. Rarer flowers score more, and different kinds score more than three of the same. Rosie usually wins. Usually. First place is 500 coins and a blue ribbon.
+* **Spring 14: The Flower Festival.** Enter three flowers from your bag. Rarer flowers score more, and different kinds score more than three of the same. First place is 500 coins and a blue ribbon.
+* **Summer 14: The River Regatta.** Weigh your best fish from the river, dock or pond. Heavier seasonal catches score higher, and first place wins 500 coins and a golden lure.
+* **Autumn 14: The Harvest Fair.** Enter a three item basket of your finest crops, animal produce, fish or home cooked dishes. Variety and value both count; first place wins 600 coins and a harvest ribbon.
+* **Winter 14: Lantern Eve.** Paper lanterns glow around the fountain. Bring a cooked meal or treat to share at the community feast table to warm the whole valley's hearts (home cooked dishes count twice as much, and earn a lantern charm).
 
-**The dance.** From 3pm, ask someone to dance. They need to be fond of you, four hearts or more, or already going steady. One dance a year, so choose well.
+## Fishing and cooking
+
+**Fishing.** Buy a fishing rod at the General Store (500 coins). Tap the water at the farm pond, along the Hollow River, or off the town dock (with anything other than the watering can selected) to cast your line. Wait until the bobber flashes gold, then tap Reel right away. Different fish bite in each season: minnows, perch, sunfish, trout, carp and winter pike.
+
+**The farmhouse extension and kitchen.** Once you have 5000 coins, Old Fennick at the smithy can extend the farmhouse, adding a kitchen stove and a sunny nursery. Tap the stove inside to cook ten seasonal recipes from crops, eggs, milk, honey and fish. Cooked dishes restore plenty of energy from your bag, ship for good coin, and make lovely gifts.
 
 ## Hollow Square
 
@@ -77,9 +84,9 @@ Walk off the east edge of the farm along the path and you're in town. There's a 
 
 **The little shops.** The pottery sells clay cups, the weaving shop sells silk ribbons, and the library has storybooks. None of them are much use to you. All of them are wonderful gifts.
 
-**The noticeboard.** Worth a look. It knows what day it is and whose birthday is coming up.
+**The noticeboard.** Worth a look. It knows what day it is, whose birthday is coming up, and the season's festival.
 
-**The smithy.** Fennick builds things for the farm. See Animals, above.
+**The smithy.** Fennick builds the coop, barn, scarecrow and farmhouse extension, and once you are going steady he forges a silver band (1000 coins).
 
 ## June's ranch
 
@@ -93,7 +100,7 @@ Everyone in the valley has a life. They open their shops, eat lunch, wander the 
 
 **Two of them visit the farm each day.** Look for them in the late morning and the afternoon.
 
-## Friends, and more
+## Friends, love and family
 
 **Hearts.** Everyone has ten hearts, shown under their name when you talk. The first chat each day counts. So does a gift. Leave someone alone for a week and they'll cool a little, though never below a heart they've already given you.
 
@@ -103,7 +110,11 @@ Everyone in the valley has a life. They open their shops, eat lunch, wander the 
 
 **Going steady.** Nine people in the valley might fall for you: Rosie, Kai, Mira, Theo, June, Silas, Amara, Priya and Hana. At eight hearts, one of them may ask. You can say yes. You can also say not now, kindly, and they'll still be your friend (and may ask again later if you're still single). Say yes, and they'll walk out to the farm every evening to see you.
 
-**The Friends page.** In the Farm menu: everyone you've met, how they feel about you, and their birthday.
+**Marriage.** Once you reach ten full hearts with the person you are going steady with and Fennick has built the farmhouse extension, buy a silver band at the smithy (1000 coins). Talk to them and tap Propose (or gift them the ring). Three days later, the whole valley gathers in Hollow Square for your wedding. After the ceremony, your spouse moves into the farmhouse, spends mornings and evenings at home with you, helps around the farm in the late afternoon, and sometimes waters crops, feeds animals, or packs you a warm meal before you wake.
+
+**A baby.** Fourteen married days after moving in together in the extended farmhouse, you welcome a baby and choose a name. Tap the nursery cradle each day to rock and cuddle them.
+
+**The Friends page.** In the Farm menu: everyone you've met, how they feel about you, their birthday, and your family once you've started one.
 
 ## Little things
 
@@ -116,19 +127,22 @@ Everyone in the valley has a life. They open their shops, eat lunch, wander the 
 | What | How |
 | --- | --- |
 | Walk | Tap a tile (or arrow keys, WASD) |
-| Work the field | Pick a tool below (or keys 1–4), tap a tile (or Space/Enter/E) |
+| Work the field | Pick a tool below (or keys 1 to 4), tap a tile (or Space/Enter/E) |
 | Change seeds or fertiliser | Tap Seeds again |
 | Ship | Tap the wooden box by the house |
 | Sleep | Walk in the farmhouse, tap the bed |
+| Cook | Extend the farmhouse, then tap the stove inside |
+| Fish | Buy a rod at the General Store, then tap pond or river water |
 | Shop, eat | Tap a building's door in town |
 | Talk | Tap a person, type anything |
-| Give a gift | Talking, then tap Gift |
+| Give a gift or propose | Talking, then tap Gift or Propose |
+| Rock the baby | Tap the nursery cradle in the extended farmhouse |
 | Your bag, eat from it | Bag button |
 | Friends, sound, log out, Hazel's letter | Farm button |
 | Go to town | Walk off the east edge of the farm |
 | Go to the ranch | Walk off the east edge of town |
 | Feed or pet an animal | Tap it on the farm |
-| Build a coop, barn or scarecrow | The smithy in town |
-| Enter the flower contest | Tap the fountain on Spring 14 |
+| Build a coop, barn, scarecrow or house extension | The smithy in town |
+| Join a seasonal festival | Tap the fountain on day 14 of any season |
 
 *In the margin, in a different hand: "Hana's tea house. Go early. Say nothing. Trust me."*

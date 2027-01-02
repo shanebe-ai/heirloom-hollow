@@ -74,6 +74,9 @@ const SOUNDS: Record<string, (a: AudioContext) => void> = {
   heart: (a) => { tone(a, 784, 0.15, 0.1, 'sine'); tone(a, 1047, 0.25, 0.1, 'sine', 0.1); },
   kiss: (a) => { tone(a, 523, 0.4, 0.08, 'sine'); tone(a, 659, 0.4, 0.08, 'sine', 0.15); tone(a, 784, 0.7, 0.08, 'sine', 0.3); },
   plant: (a) => tone(a, 440, 0.08, 0.08, 'triangle', 0, 520),
+  bite: (a) => { tone(a, 880, 0.08, 0.12, 'square'); tone(a, 1175, 0.1, 0.1, 'square', 0.07); },
+  catch: (a) => { tone(a, 587, 0.1, 0.1, 'triangle'); tone(a, 880, 0.12, 0.1, 'triangle', 0.08); tone(a, 1175, 0.2, 0.12, 'triangle', 0.16); },
+  cook: (a) => { noise(a, 1200, 0.14, 0.12, 'bandpass'); tone(a, 523, 0.12, 0.09, 'sine', 0.1); tone(a, 784, 0.18, 0.09, 'sine', 0.18); },
 };
 
 export function play(key: string): void {
