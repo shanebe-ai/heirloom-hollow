@@ -3,6 +3,8 @@
 // in the browser can be tested here. Game code decides; nothing in here talks.
 
 import { driftHearts } from './hearts.js';
+import { FISH } from './fishing.js';
+import { RECIPES } from './cooking.js';
 
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const DAYS_PER_SEASON = 14;
@@ -63,6 +65,14 @@ export const ITEMS = {
   egg: { name: 'Egg', plural: 'eggs', sell: 70 },
   milk: { name: 'Milk', plural: 'milk', sell: 150 },
   blue_ribbon: { name: 'Blue ribbon', plural: 'blue ribbons', gift: true },
+  gold_lure: { name: 'Golden lure', plural: 'golden lures', gift: true },
+  harvest_ribbon: { name: 'Harvest ribbon', plural: 'harvest ribbons', gift: true },
+  lantern_charm: { name: 'Lantern keepsake', plural: 'lantern keepsakes', gift: true },
+  ring: { name: 'Silver band', plural: 'silver bands', buy: 1000, gift: true },
+  // Fish from the pond, river and dock
+  ...Object.fromEntries(Object.entries(FISH).map(([k, f]) => [k, { name: f.name, plural: f.plural, sell: f.sell }])),
+  // Home cooked dishes from the farmhouse kitchen: eat from the bag, ship, or give.
+  ...Object.fromEntries(Object.entries(RECIPES).map(([k, r]) => [k, { name: r.name, plural: r.plural, sell: r.sell, food: k }])),
   // Food to carry: eat it from the bag, or give it as a gift.
   pie: { name: 'Slice of pie', plural: 'slices of pie', food: 'pie' },
   bread: { name: 'Loaf of bread', plural: 'loaves of bread', food: 'bread' },
@@ -164,11 +174,11 @@ function seeded(n) {
 export const WEATHERS = ['sunny', 'cloudy', 'rain', 'storm', 'snow'];
 
 /** The day's weather, decided by the date so it is the same on every phone. Hazel's first
- *  week and Flower Festival day are always fair. Storms in summer, snow in winter. */
+ *  week and every seasonal festival day are fair (gentle snow on Lantern Eve). */
 export function rollWeather(save) {
   const idx = dayIndexOf(save);
   if (save.year === 1 && save.season === 0 && save.day <= 7) return 'sunny';
-  if (save.season === 0 && save.day === 14) return 'sunny';
+  if (save.day === 14) return save.season === 3 ? 'snow' : 'sunny';
   const r = seeded(idx);
   if (save.season === 3) return r < 0.35 ? 'snow' : r < 0.6 ? 'cloudy' : 'sunny';
   if (save.season === 1) return r < 0.08 ? 'storm' : r < 0.2 ? 'rain' : r < 0.35 ? 'cloudy' : 'sunny';
@@ -184,6 +194,7 @@ export const FARM_BUILDINGS = {
   coop: { name: 'Coop', price: 2000, about: 'Houses up to four hens. Fennick builds it beside the field.' },
   barn: { name: 'Barn', price: 6000, about: 'Houses two cows. Fennick builds it by the pond.' },
   scarecrow: { name: 'Scarecrow', price: 500, about: 'Keeps storms and crows off the field.' },
+  house2: { name: 'Farmhouse extension', price: 5000, about: 'Adds a kitchen for cooking and a nursery for a family.' },
 };
 
 /** Overnight for animals: age, happiness, and an egg or milk from the happy ones. */
@@ -233,6 +244,9 @@ export function buyBuilding(save, id) {
   if (save.coins < b.price) return { ok: false, msg: `That is ${b.price} coins. You have ${save.coins}.` };
   save.coins -= b.price;
   save.buildings = { ...(save.buildings ?? {}), [id]: true };
+  if (id === 'house2') {
+    return { ok: true, msg: 'Fennick extends the farmhouse with a kitchen and nursery. Walk inside to take a look!' };
+  }
   return { ok: true, msg: `Fennick builds you a ${b.name.toLowerCase()}. It is standing on the farm by morning. Well, by now.` };
 }
 
@@ -334,6 +348,35 @@ export function advanceNight(save) {
 
   // Friendships cool a little after a week without a word.
   driftHearts(save);
+
+  // Family milestones: wedding morning, spouse helping out, and baby arriving after a season.
+  const todayIdx = dayIndexOf(save);
+  if (save.engaged && save.weddingDay && todayIdx >= save.weddingDay && !save.weddingPending) {
+    save.weddingPending = true;
+    lines.push('The church bells are ringing across the valley. Today is your wedding day in Hollow Square!');
+  }
+  if (save.spouse) {
+    const sName = save.spouse[0].toUpperCase() + save.spouse.slice(1);
+    const roll = (todayIdx * 13 + save.spouse.charCodeAt(0)) % 3;
+    if (roll === 0) {
+      const dry = Object.values(save.tiles).filter((t) => t.crop && !t.dead && !t.watered);
+      if (dry.length) {
+        for (const t of dry) t.watered = true;
+        lines.push(`${sName} woke early and watered the field for you.`);
+      }
+    } else if (roll === 1 && save.season !== 1 && (save.animals?.length ?? 0) > 0) {
+      for (const a of save.animals) a.fed = todayIdx;
+      lines.push(`${sName} fed the animals this morning before breakfast.`);
+    } else if (roll === 2) {
+      const dish = save.buildings?.house2 ? 'turnip_soup' : 'bread';
+      save.inventory[dish] = (save.inventory[dish] ?? 0) + 1;
+      lines.push(`${sName} tucked a warm ${dish === 'turnip_soup' ? 'bowl of turnip soup' : 'loaf of bread'} into your bag for the day.`);
+    }
+    if (save.buildings?.house2 && !save.child && save.marriedDay && todayIdx >= save.marriedDay + 14 && !save.babyPending) {
+      save.babyPending = true;
+      lines.push('Doctor Ines is at the farmhouse door with wonderful news: your baby has arrived!');
+    }
+  }
 
   // Soft-lock guard: if the farmer wakes with no live crops, no sellable goods,
   // no seasonal seeds, no animals and not enough coins for the cheapest seed,

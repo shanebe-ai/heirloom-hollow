@@ -3,6 +3,7 @@
 // tests. Code decides prices, hours and what a meal does; nobody talks in here.
 
 import { ITEMS, CROPS, MAX_ENERGY, FLOWER_STALL } from './rules.js';
+import { RECIPES } from './cooking.js';
 
 export const TOWN_COLS = 40;
 export const TOWN_ROWS = 30;
@@ -112,8 +113,8 @@ export function isOpen(id, minutes, day, season = -1) {
   if (!b || !b.hours) return false;
   if (b.rest && isRestDay(day)) return false;
   const m = minutes % (24 * 60);
-  // Flower Festival: everyone is in the square, every door is shut.
-  if (season === 0 && day === 14 && m >= 10 * 60 && m < 16 * 60) return false;
+  // Seasonal festivals (Day 14 of every season, 10am to 4pm): everyone is in the square, every door is shut.
+  if (season >= 0 && day === 14 && m >= 10 * 60 && m < 16 * 60) return false;
   return m >= hm(b.hours[0]) && m < hm(b.hours[1]);
 }
 
@@ -254,15 +255,17 @@ export function eatFromBag(save, item) {
 /** The General Store's shelves, beyond the seeds. */
 export const STORE_GOODS = [
   { id: 'fertiliser', name: 'Basic fertiliser', price: 20, about: 'Spread it on tilled soil. The crop there grows one extra stage on its first watered night.' },
+  { id: 'rod', name: 'Fishing rod', price: 500, about: 'Cast off the dock, riverbank or pond for fresh fish. One per farmer.' },
   { id: 'big_can', name: 'Bigger watering can', price: 1500, about: 'Holds 40 waters instead of 20. One per farmer.' },
 ];
 
-/** Food that restores energy. `daily` means once a day. */
+/** Food that restores energy. `daily` means once a day. Home-cooked dishes can be eaten any time from the bag. */
 export const FOOD = {
   tea: { name: 'Tea', price: 30, energy: 20, place: 'cafe', daily: true },
   pie: { name: 'Pie', price: 80, energy: 50, place: 'cafe', daily: true },
   bread: { name: 'Bread', price: 40, energy: 25, place: 'bakery', daily: false },
   honey: { name: 'Honey on toast', price: 25, energy: 15, place: 'honey_shed', daily: true },
+  ...Object.fromEntries(Object.entries(RECIPES).map(([k, r]) => [k, { name: r.name, price: r.sell, energy: r.energy, place: 'house', daily: false }])),
 };
 
 export function dayStamp(save) {
@@ -277,7 +280,7 @@ export function hadToday(save, food) {
 /** Buy and eat a meal. Code decides: price, energy, opening hours and the once a day rule. */
 export function eat(save, food) {
   const f = FOOD[food];
-  if (!f) return { ok: false, msg: 'That is not on the menu.' };
+  if (!f || !BUILDING[f.place]) return { ok: false, msg: 'That is not on the menu.' };
   if (!isOpen(f.place, save.minutes, save.day, save.season)) return { ok: false, msg: `The ${BUILDING[f.place].name} is closed. ${hoursText(f.place)}` };
   if (f.daily && hadToday(save, food)) return { ok: false, msg: `You have had your ${f.name.toLowerCase()} today. Come back tomorrow.` };
   if (save.coins < f.price) return { ok: false, msg: `${f.name} is ${f.price} coins. You have ${save.coins}.` };
@@ -290,7 +293,7 @@ export function eat(save, food) {
   return { ok: true, msg: `${f.name} for ${f.price} coins. Energy up ${save.energy - before}. You have ${save.coins} coins.` };
 }
 
-/** Buy one thing at the General Store: a seed, fertiliser, or the bigger can. */
+/** Buy one thing at the General Store: a seed, fertiliser, fishing rod, or the bigger can. */
 export function buyAtStore(save, id) {
   if (!isOpen('store', save.minutes, save.day, save.season)) return { ok: false, msg: `The General Store is closed. ${hoursText('store')}` };
   const crop = Object.values(CROPS).find((c) => c.seed === id && c.seasons.includes(save.season));
@@ -298,6 +301,7 @@ export function buyAtStore(save, id) {
   const price = crop ? crop.seedCost : good?.price;
   if (!price) return { ok: false, msg: 'They do not sell that here.' };
   if (id === 'big_can' && save.bigCan) return { ok: false, msg: 'You already have the bigger can.' };
+  if (id === 'rod' && save.rod) return { ok: false, msg: 'You already have a fishing rod.' };
   if (save.coins < price) return { ok: false, msg: `That is ${price} coins. You have ${save.coins}.` };
   save.coins -= price;
   if (id === 'big_can') {
@@ -305,9 +309,27 @@ export function buyAtStore(save, id) {
     save.can = canCapacity(save);
     return { ok: true, msg: `The bigger watering can is yours. It holds 40 now, and it is full. You have ${save.coins} coins.` };
   }
+  if (id === 'rod') {
+    save.rod = true;
+    return { ok: true, msg: `The fishing rod is yours. Tap the dock, riverbank or pond to cast a line. You have ${save.coins} coins.` };
+  }
   save.inventory[id] = (save.inventory[id] ?? 0) + 1;
   const name = crop ? `${crop.name.toLowerCase()} seed` : ITEMS[id].name.toLowerCase();
   return { ok: true, msg: `Bought ${crop ? 'a' : 'some'} ${name} for ${price} coins. You have ${save.coins} coins.` };
+}
+
+/** Buy a hand-forged silver band at the smithy, for proposing to someone you are going steady with. */
+export function buyRing(save) {
+  if (!isOpen('smithy', save.minutes, save.day, save.season)) return { ok: false, msg: `The Smithy is closed. ${hoursText('smithy')}` };
+  if (save.spouse) return { ok: false, msg: 'You are already married.' };
+  if (save.engaged) return { ok: false, msg: 'Your wedding is already planned.' };
+  if (!save.steady) return { ok: false, msg: 'Go steady with someone first before forging a band.' };
+  if ((save.inventory.ring ?? 0) > 0) return { ok: false, msg: 'You already have a silver band in your bag.' };
+  const price = ITEMS.ring.buy ?? 1000;
+  if (save.coins < price) return { ok: false, msg: `A silver band is ${price} coins. You have ${save.coins}.` };
+  save.coins -= price;
+  save.inventory.ring = 1;
+  return { ok: true, msg: `A silver band for ${price} coins. Offer it when you are ready to propose.` };
 }
 
 /** Buy a bale of hay at June's ranch house. Opening hours apply. */
@@ -320,12 +342,12 @@ export function buyHay(save) {
   return { ok: true, msg: `A bale of hay for ${price} coins. You have ${save.coins} coins.` };
 }
 
-/** Buy a cut flower from Marigold's stall on the farm (8am to 6pm, closed during the Flower Festival). */
+/** Buy a cut flower from Marigold's stall on the farm (8am to 6pm, closed during seasonal festivals). */
 export function buyFlower(save, item) {
   const entry = FLOWER_STALL.find((f) => f.item === item);
   if (!entry || !ITEMS[item]) return { ok: false, msg: 'Marigold does not sell that.' };
   const m = save.minutes % (24 * 60);
-  if (save.season === 0 && save.day === 14 && m >= 10 * 60 && m < 16 * 60) return { ok: false, msg: "Marigold's stall is closed for the Flower Festival." };
+  if (save.day === 14 && m >= 10 * 60 && m < 16 * 60) return { ok: false, msg: "Marigold's stall is closed for today's festival." };
   if (m < 8 * 60 || m >= 18 * 60) return { ok: false, msg: "Marigold's stall is closed. Open 8am to 6pm." };
   if (save.coins < entry.price) return { ok: false, msg: `That is ${entry.price} coins. You have ${save.coins}.` };
   save.coins -= entry.price;

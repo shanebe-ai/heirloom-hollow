@@ -23,6 +23,7 @@ export interface Save {
   tiles: Record<string, Tile>;
   player: { x: number; y: number; scene: 'farm' | 'house' | 'town' | 'ranch' };
   bigCan?: boolean;
+  rod?: boolean;
   meals?: { stamp: string; had: string[] };
   hearts?: Record<string, number>;
   talked?: Record<string, number>;
@@ -30,6 +31,13 @@ export interface Save {
   scenesSeen?: string[];
   steady?: string;
   steadyDeclined?: Record<string, number>;
+  engaged?: string;
+  weddingDay?: number;
+  weddingPending?: boolean;
+  spouse?: string;
+  marriedDay?: number;
+  babyPending?: boolean;
+  child?: { name: string; born: number; cuddled: number };
   sound?: boolean;
   weather?: string;
   buildings?: Record<string, boolean>;

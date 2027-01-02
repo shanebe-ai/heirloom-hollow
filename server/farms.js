@@ -88,10 +88,11 @@ export function validateSave(body, opts = {}) {
     player: { x: Math.floor(p.x), y: Math.floor(p.y), scene: p.scene },
   };
   if (body.bigCan === true) save.bigCan = true;
+  if (body.rod === true) save.rod = true;
   // Today's meals, so the café's once a day rule survives a reload.
   const meals = body.meals;
   if (meals && typeof meals === 'object' && typeof meals.stamp === 'string' && /^\d{1,4}-\d-\d{1,2}$/.test(meals.stamp) && Array.isArray(meals.had)) {
-    save.meals = { stamp: meals.stamp, had: [...new Set(meals.had.filter((f) => ['tea', 'pie', 'bread', 'honey'].includes(f)))] };
+    save.meals = { stamp: meals.stamp, had: [...new Set(meals.had.filter((f) => ['tea', 'pie', 'bread', 'honey'].includes(f) || Boolean(ITEMS[f]?.food)))] };
   }
 
   // The farmer's name and who they play as ride along when they are the
@@ -138,6 +139,20 @@ export function validateSave(body, opts = {}) {
   if (typeof body.steady === 'string' && LOVE_INTERESTS.includes(body.steady)) save.steady = body.steady;
   const steadyDeclined = perPerson(body.steadyDeclined, 1_000_000);
   if (steadyDeclined) save.steadyDeclined = steadyDeclined;
+  // Family: engagement, wedding, spouse and baby.
+  if (typeof body.engaged === 'string' && LOVE_INTERESTS.includes(body.engaged)) save.engaged = body.engaged;
+  if (num(body.weddingDay, 1, 1_000_000) && Number.isInteger(body.weddingDay)) save.weddingDay = body.weddingDay;
+  if (body.weddingPending === true) save.weddingPending = true;
+  if (typeof body.spouse === 'string' && LOVE_INTERESTS.includes(body.spouse)) save.spouse = body.spouse;
+  if (num(body.marriedDay, 1, 1_000_000) && Number.isInteger(body.marriedDay)) save.marriedDay = body.marriedDay;
+  if (body.babyPending === true) save.babyPending = true;
+  if (body.child && typeof body.child === 'object' && !Array.isArray(body.child)) {
+    const cname = typeof body.child.name === 'string' ? body.child.name.replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 16) : '';
+    if (cname && nameIsKind(cname) && !nameIsTaken(cname) && num(body.child.born, 1, 1_000_000) && Number.isInteger(body.child.born)) {
+      const cuddled = num(body.child.cuddled ?? -1, -1, 1_000_000) ? Math.floor(body.child.cuddled ?? -1) : -1;
+      save.child = { name: cname, born: body.child.born, cuddled };
+    }
+  }
   if (body.sound === true) save.sound = true;
 
   // Seasons: the day's weather, farm buildings, animals and festivals done.
@@ -156,7 +171,7 @@ export function validateSave(body, opts = {}) {
     if (animals.length) save.animals = animals;
   }
   if (Array.isArray(body.festivalsDone)) {
-    const done = [...new Set(body.festivalsDone.filter((f) => typeof f === 'string' && /^\d{1,4}-(contest|dance)$/.test(f)))];
+    const done = [...new Set(body.festivalsDone.filter((f) => typeof f === 'string' && /^\d{1,4}(-[0-3])?-(contest|dance)$/.test(f)))];
     if (done.length) save.festivalsDone = done;
   }
 

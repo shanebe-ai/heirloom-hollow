@@ -193,21 +193,32 @@ export function farmVisits(day, season = 0, year = 1) {
   ];
 }
 
+const FESTIVAL_NAMES = ['Flower Festival', 'River Regatta', 'Harvest Fair', 'Lantern Eve'];
+
 /**
  * Where someone is at a time on a day. Returns { at, doing, scene, route? }:
- * at is a spot name or 'home'; scene is 'town', 'farm' or 'home' (out of sight).
+ * at is a spot name or 'home'; scene is 'town', 'farm', 'ranch', 'house' or 'home' (out of sight).
  */
-export function whereIs(who, minutes, day, season = 0, year = 1, steady = '', weather = '') {
+export function whereIs(who, minutes, day, season = 0, year = 1, steady = '', weather = '', spouse = '') {
   const sched = SCHEDULES[who];
   if (!sched) return null;
   const m = minutes;
-  // Flower Festival: the whole valley is in the square.
-  if (season === 0 && day === 14 && m >= hm('10:00') && m < hm('16:00')) {
+  // Seasonal festivals on Day 14 of every season: the whole valley is in the square.
+  if (day === 14 && season >= 0 && season < FESTIVAL_NAMES.length && m >= hm('10:00') && m < hm('16:00')) {
     const i = PEOPLE.indexOf(who);
-    return { at: FESTIVAL_SPOTS[i % FESTIVAL_SPOTS.length], doing: 'at the Flower Festival in the square', scene: 'town' };
+    return { at: FESTIVAL_SPOTS[i % FESTIVAL_SPOTS.length], doing: `at the ${FESTIVAL_NAMES[season]} in the square`, scene: 'town' };
+  }
+  // Married spouse: starts and ends the day inside your farmhouse, and helps on the farm in the evening.
+  if (spouse === who) {
+    if (m < hm('8:00') || m >= hm('19:00')) {
+      return { at: 'house', doing: 'at home in the farmhouse with the farmer', scene: 'house' };
+    }
+    if (m >= hm('17:00') && m < hm('19:00')) {
+      return { at: 'farm_c', doing: "helping out around Hazel's farm with their spouse", scene: 'farm' };
+    }
   }
   // Going steady: they walk out to the farm every evening.
-  if (steady === who && m >= hm(STEADY_VISIT[0]) && m < hm(STEADY_VISIT[1])) {
+  if (steady === who && spouse !== who && m >= hm(STEADY_VISIT[0]) && m < hm(STEADY_VISIT[1])) {
     return { at: 'farm_c', doing: 'visiting the farmer they are going steady with, on Hazel\'s farm', scene: 'farm' };
   }
   // Random farm strollers stay in during summer storms.

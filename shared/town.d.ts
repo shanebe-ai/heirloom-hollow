@@ -39,6 +39,7 @@ export declare function dayStamp(save: Save): string;
 export declare function hadToday(save: Save, food: string): boolean;
 export declare function eat(save: Save, food: string): Result;
 export declare function buyAtStore(save: Save, id: string): Result;
+export declare function buyRing(save: Save): Result;
 export declare function buyHay(save: Save): Result;
 export declare function buyFlower(save: Save, item: string): Result;
 export declare function canCapacity(save: Save): number;

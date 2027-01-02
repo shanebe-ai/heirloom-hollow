@@ -18,6 +18,13 @@ export function clean(text, max) {
   return String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+const FEST_WORDS = [
+  ' Today is the Flower Festival in the square: bunting, a flower contest judged by the Mayor, and a dance at 3pm.',
+  ' Today is the River Regatta in the square: Captain Gull is judging the biggest catch by the fountain, with a dance at 3pm.',
+  ' Today is the Harvest Fair in the square: harvest baskets on display by the fountain, and a dance at 3pm.',
+  ' Today is Lantern Eve in the square: warm lanterns, a shared village feast by the fountain, and a dance at 3pm.',
+];
+
 /** Where the character is and what they are doing, from their schedule. The
  *  game works it out from the clock; the browser only says what time it is. */
 export function placeLine(who, ctx) {
@@ -26,19 +33,41 @@ export function placeLine(who, ctx) {
   const season = Math.max(0, SEASONS.indexOf(String(ctx?.season ?? 'Spring')));
   const year = Math.max(1, Math.floor(Number(ctx?.year) || 1));
   if (!Number.isFinite(minutes)) return "You are out and about when the farmer walks up to you.";
-  const w = whereIs(who, Math.max(0, Math.min(26 * 60, minutes)), day, season, year, ctx?.steady === true ? who : '', typeof ctx?.weather === 'string' ? ctx.weather : '');
+  const w = whereIs(
+    who,
+    Math.max(0, Math.min(26 * 60, minutes)),
+    day,
+    season,
+    year,
+    ctx?.steady === true ? who : '',
+    typeof ctx?.weather === 'string' ? ctx.weather : '',
+    ctx?.spouse === true ? who : '',
+  );
   if (!w || w.scene === 'home') return 'The farmer has caught you on your way home.';
-  const place = w.scene === 'farm' ? "Hazel's farm" : w.scene === 'ranch' ? "June's ranch, along the road east of town" : 'Hollow Square, the town';
+  const place = w.scene === 'house'
+    ? "your shared farmhouse on Hazel's farm"
+    : w.scene === 'farm'
+      ? "Hazel's farm"
+      : w.scene === 'ranch'
+        ? "June's ranch, along the road east of town"
+        : 'Hollow Square, the town';
   const first = CHARACTERS[who].name.replace(/^(Mayor|Doctor|Mrs\.|Old|Captain) /, '').split(' ')[0];
   const SKY = { sunny: 'It is a sunny day.', cloudy: 'It is a grey, cloudy day.', rain: 'It is raining.', storm: 'There is a summer storm, wind and heavy rain.', snow: 'It has snowed; the valley is white.' };
   const sky = Object.hasOwn(SKY, String(ctx?.weather)) ? SKY[ctx.weather] : '';
-  const fest = season === 0 && day === 14 && minutes >= 600 && minutes < 960 ? ' Today is the Flower Festival in the square: bunting, a flower contest judged by the Mayor, and a dance at 3pm.' : '';
+  const fest = day === 14 && minutes >= 600 && minutes < 960 ? (FEST_WORDS[season] ?? '') : '';
   return `Where you are: ${place}. What you are doing, as others would put it: ${first} is ${w.doing}.${sky ? ' ' + sky : ''}${fest} The farmer walks up to you.`;
 }
 
 /** How well the character knows the farmer, from the hearts the game counts. Only tone. */
 export function standingLine(who, ctx) {
   const h = Math.max(0, Math.min(10, Math.floor(Number(ctx?.hearts) || 0)));
+  if (ctx?.spouse === true && LOVE_INTERESTS.includes(who)) {
+    const child = typeof ctx?.childName === 'string' ? clean(ctx.childName, 16) : '';
+    return `You are married to the farmer and live together at Hazel's farm. You love them dearly.${child ? ` You have a baby together named ${child}.` : ''}`;
+  }
+  if (ctx?.engaged === true && LOVE_INTERESTS.includes(who)) {
+    return 'You are engaged to the farmer and thrilled for your upcoming wedding in Hollow Square.';
+  }
   if (ctx?.steady === true && LOVE_INTERESTS.includes(who)) return 'You are going steady with the farmer. You are sweet on them and it shows.';
   if (h >= 8 && LOVE_INTERESTS.includes(who)) return 'You are sweet on the farmer, though you would never say it outright.';
   if (h >= 6) return 'The farmer is a close friend.';
@@ -51,6 +80,9 @@ export function standingLine(who, ctx) {
 export function giftLine(who, ctx) {
   const item = typeof ctx?.gift === 'string' ? ctx.gift : '';
   if (!item || !ITEMS[item]) return '';
+  if (item === 'ring' && ctx?.engaged === true) {
+    return 'The farmer has just proposed marriage to you with a silver band, and you just said yes! React out loud with joy and warmth.';
+  }
   const taste = tasteOf(who, item);
   const feel = { loved: 'You LOVE it. It is one of your favourite things.', liked: 'You like it.', neutral: 'It is a kind thought, nothing special to you.', disliked: 'You do not like it at all, but you try to be polite about it.' }[taste];
   const bday = ctx?.birthday === true ? ' Today is your birthday, and they remembered.' : '';
